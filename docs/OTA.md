@@ -1,5 +1,7 @@
 # Cập nhật trong ứng dụng
 
+Tài liệu này ghi giao thức OTA từ giai đoạn Stage 10 và giữ lại mô tả hành vi của app. Hướng dẫn ký/phát hành hiện tại ở [production-signing.md](production-signing.md); versionCode/tag đang cấu hình nằm trong `release/production.properties`.
+
 OTA là ngoại lệ mạng được chủ dự án yêu cầu từ GĐ10. Phát nhạc, quét SAF,
 metadata, DSP và DSD tiếp tục hoạt động offline. Không gửi URI, tên bài, thư viện
 hoặc định danh thiết bị. App không chứa token GitHub.

@@ -53,6 +53,7 @@ internal class HighResolutionAudioSink(
             else -> null
         }
         if (selected != null) {
+            if (selected is DspAudioProcessor) selected.setEncoderDelayFrames(format.encoderDelay)
             try {
                 selected.configure(AudioProcessor.AudioFormat(format))
             } catch (error: AudioProcessor.UnhandledAudioFormatException) {

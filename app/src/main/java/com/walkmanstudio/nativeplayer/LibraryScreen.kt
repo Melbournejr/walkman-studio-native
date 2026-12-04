@@ -45,6 +45,7 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
     val section = MioSettingsSection.fromSaved(settingsSection)
     val settingsDetail = tab == "settings" && settingsSection != "HOME"
     var libraryMenu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
     val libraryScroll = rememberLazyListState()
     val settingsScroll = rememberLazyListState()
     LaunchedEffect(tab, section) {
@@ -58,6 +59,7 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
     val metadataProgress by model.metadataProgress.collectAsStateWithLifecycle()
     val tracks = model.tracks.collectAsLazyPagingItems()
     val albums = model.albums.collectAsLazyPagingItems()
+    val artists = model.artists.collectAsLazyPagingItems()
     val snackbar = remember { SnackbarHostState() }
     val showNow by model.nowPlaying.collectAsStateWithLifecycle()
     val theme by model.walkmanTheme.collectAsStateWithLifecycle()
@@ -69,12 +71,12 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
     var newPlaylist by remember { mutableStateOf(false) }
     var playlistName by rememberSaveable { mutableStateOf("") }
     val inCollection = tab != "settings" && tab != "audio" &&
-        (f.album != null || f.playlist != null || (tab == "folders" && f.rootId != null))
+        (f.artist != null || f.album != null || f.playlist != null || (tab == "folders" && f.rootId != null))
     val title = when (tab) {
         "audio" -> "Audio Lab"
         "settings" -> if (settingsDetail) section.label else "Cài đặt"; "favorites" -> "Yêu thích"
         "folders" -> f.folder?.substringAfterLast('/')?.ifBlank { roots.firstOrNull { it.id == f.rootId }?.displayName } ?: "Thư mục"
-        else -> f.album ?: playlists.firstOrNull { it.id == f.playlist }?.name ?: "Thư viện"
+        else -> f.artist ?: f.album ?: playlists.firstOrNull { it.id == f.playlist }?.name ?: "Thư viện"
     }
     LaunchedEffect(model) { model.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(playback) { playback.messages.collect {snackbar.showSnackbar(it)} }
@@ -184,6 +186,17 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
                                         DropdownMenu(menu, { menu = false }) { DropdownMenuItem(text = { Text("Xóa playlist") }, onClick = { model.deletePlaylist(playlist.id); menu = false }) }
                                     } }, modifier = Modifier.heightIn(min = 64.dp).clickable { model.openPlaylist(playlist.id) })
                             }
+                        } else if (tab == "library" && browser == "artists" && !inCollection) {
+                            items(artists.itemCount, key = artists.itemKey { "artist-${it.name}" }) { index -> artists[index]?.let { artist ->
+                                ListItem(
+                                    headlineContent = { Text(artist.name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    supportingContent = { Text("${formatCount(artist.count)} bài · ${formatCount(artist.albumCount)} album") },
+                                    leadingContent = { AlbumCover(artist.coverKey, "artist|${artist.name}", Modifier.size(56.dp)) },
+                                    modifier = Modifier.heightIn(min = 72.dp).clickable { model.openArtist(artist.name) },
+                                )
+                            } }
+                            if (artists.loadState.refresh is LoadState.NotLoading && artists.itemCount == 0) item { Text("Chưa có tag nghệ sĩ trong thư viện.", Modifier.padding(20.dp)) }
+                            if (artists.loadState.refresh is LoadState.Error) item { TextButton(onClick = artists::retry) { Text("Thử đọc lại nghệ sĩ") } }
                         } else if (roots.isNotEmpty() || total > 0) {
                             if (inCollection) item {
                                 val first = tracks.itemSnapshotList.items.firstOrNull()
@@ -200,6 +213,18 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Button(onClick = { playback.playSelection(f.copy(recursive = true)) }, enabled = summary.count > 0, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { StudioIcon(R.drawable.ic_play); Text("Phát tất cả") }
                                     OutlinedButton(onClick = { playback.playSelection(f.copy(recursive = true), shuffle = true) }, enabled = summary.count > 0, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { StudioIcon(R.drawable.ic_shuffle); Text("Ngẫu nhiên") }
+                                }
+                            }
+                            if (f.playlist == null) item {
+                                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                    TextButton(onClick = { sortMenu = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                        Text("Sắp xếp: ${f.sortOrder.label}")
+                                    }
+                                    DropdownMenu(sortMenu, { sortMenu = false }) {
+                                        TrackSortOrder.entries.forEach { order ->
+                                            DropdownMenuItem(text = { Text(order.label) }, onClick = { model.setSortOrder(order); sortMenu = false })
+                                        }
+                                    }
                                 }
                             }
                             if (tab == "folders") items(folders, key = { "folder-${it.path}" }) { folder ->
@@ -247,7 +272,7 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
 @Composable
 internal fun MioLibraryTabs(active: String, select: (String) -> Unit) {
     MioUnderlinedTabs(listOf("albums" to "Album", "songs" to "Bài hát",
-        "playlists" to "Playlist", "folders" to "Thư mục"), active, select)
+        "artists" to "Nghệ sĩ", "playlists" to "Playlist", "folders" to "Thư mục"), active, select)
 }
 
 @Composable

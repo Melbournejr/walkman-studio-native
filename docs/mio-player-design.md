@@ -1,6 +1,6 @@
 # Mio Player design audit
 
-The Stage 12 interface routed library browsing, settings and Now Playing through the same Compose shell. Settings were a long flat list. The classic player inherited cassette hardware colors and labels, so it lacked a clear modern identity. Queue and signal details competed for space in the same sheet. The library already supported paged tracks and albums, folders, favorites, playlists and track search. The data layer had no separate artist browser or user-selectable sort order.
+This audit records the design issues found during the Stage 12 interface review. The current source configures version 117 / 1.5.7 (`stage20`). Since the original audit, the library has added a paged artist browser and track sorting by track number, title, artist and album. The remaining visual previews in this document are snapshots of earlier review builds and should not be treated as exact screenshots of the current checkout.
 
 ## Design system
 

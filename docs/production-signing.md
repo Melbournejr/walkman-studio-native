@@ -1,6 +1,6 @@
 # Production Android signing
 
-The first production release is Stage 12, version 108 / 1.4.0-audio-engine, with package ID `com.walkmanstudio.nativeplayer`. The permanent production certificate SHA-256 is `7eb99711e4f1a8d5986a47cd60641055e3e88b61247a1cc347d3f202f6126ee4`. Both APK verification and the app's OTA trust policy read the pin from `release/production.properties`.
+Stage 12 was the first production release (version 108 / 1.4.0-audio-engine). The current checkout configures version 117 / 1.5.7 with tag `stage20` in `release/production.properties`; that metadata is not proof that the APK has been signed, published or installed on a device. The permanent production certificate SHA-256 is `7eb99711e4f1a8d5986a47cd60641055e3e88b61247a1cc347d3f202f6126ee4`. APK verification and the app's OTA trust policy read the pin from `release/production.properties`.
 
 ## Owner provisioning
 
@@ -33,8 +33,8 @@ A successful signing run starts **Publish Walkman Studio Native production relea
 
 ## One-time migration on the owner's phone
 
-1. Wait for the official production-signed Stage 12 APK. Confirm the published APK's SHA-256 and signer.
+1. For the historical Stage 11 migration, install the official production-signed Stage 12 APK. For a current installation, use the official release matching the desired version. Confirm the published APK's SHA-256 and signer.
 2. Confirm your music files are outside Stage 11's private app directory. Keep a separate copy of any source files you need.
-3. Uninstall Stage 11. Android clears its private library database, playlists, EQ presets, settings and folder permissions. Stage 12 cannot update Stage 11 in place because the signing keys differ.
-4. Install the official Stage 12 APK. Grant access to your music folders and rescan.
+3. Uninstall Stage 11 only when migrating from that old certificate. Android clears its private library database, playlists, EQ presets, settings and folder permissions. Stage 12 cannot update Stage 11 in place because the signing keys differ.
+4. Install the official production-signed APK. Grant access to your music folders and rescan if Android cleared the old private data.
 5. Subsequent official releases use the same production certificate and higher version codes. Verify the in-app OTA on the next release.

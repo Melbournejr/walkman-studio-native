@@ -2,7 +2,7 @@
 
 ## Verified baseline
 
-The public latest release resolves to `stage11`, version `107 / 1.3.1-native-usb`. The remote `main` at `53a9cb8` stores the distribution metadata. The `stage11` tag and remote `native` branch at `cad80f2` match the 212 files in the verified source ZIP byte for byte. The feature branch joins both histories so previous releases and the GPL source remain accessible.
+The checked-out source configures versionCode 117, versionName `1.5.7` and tag `stage20` in `release/production.properties`. This is the repository's build configuration and does not by itself verify publication. Stage 11 details below are historical baseline measurements. See [the repository status report](FINAL-REPORT.md) for current verification limits.
 
 | Stage 11 asset | SHA-256 |
 | --- | --- |
@@ -21,11 +21,11 @@ The Gradle 8.13 wrapper runs with JDK 21, SDK 36, Build Tools 35.0.0, CMake 3.22
 | High-resolution PCM when Media3 rejects float | Media3 PCM16 conversion, then the PCM16 DSP path | PCM16 at the decoder rate |
 | Source Direct | Decoder PCM or unity-gain DSD-to-PCM | Media3's PCM16 or high-resolution float path without custom processors |
 
-Media3 1.11.1 skips its custom processor chain when it enables float output. The high-resolution path therefore runs DSP in a forwarding sink and retains Media3's output configuration, trimming and backpressure. The application never selects a new sample rate. Float32 represents the complete signed PCM24 sample precision and rounds PCM32 samples to Float32 precision. Decoder output remains device and codec dependent. Float output does not use dither. PCM16 dither follows the saved preference when the DSP changes samples. A dry PCM16 chain preserves the input codes. Float DSP runs before Media3 removes encoder priming and padding, so preceding decoded samples can influence filter state at the start of a gapless track.
+Media3 1.11.1 skips its custom processor chain when it enables float output. The high-resolution path therefore runs DSP in a forwarding sink and retains Media3's output configuration, trimming and backpressure. For that path, the sink reports encoder delay frames to the DSP processor. The processor emits zeros for those frames and does not feed them into the EQ state; Media3 trims those frames downstream. This prevents lossy-codec priming from shaping the first audible samples. Encoder padding remains downstream-trimmed after the audible portion. The application never selects a new sample rate. Float32 represents the complete signed PCM24 sample precision and rounds PCM32 samples to Float32 precision. Decoder output remains device and codec dependent. Float output does not use dither. PCM16 dither follows the saved preference when the DSP changes samples. A dry PCM16 chain preserves the input codes.
 
 The fixed-coefficient EQ banks crossfade over 10 ms. New edits during a crossfade replace the next pending target. The optional zero-latency soft knee starts at approximately −0.9 dBFS and compresses instantaneous peaks toward full scale. It defaults off and works independently of the existing EQ/ReplayGain headroom calculation. Source Direct disables it and uses the saved DSD gain only after returning to DSP playback.
 
-DSD64, DSD128 and DSD256 use the existing parser and DSD-to-PCM path. DoP encapsulates DSD in PCM frames for a compatible DAC. Native DSD sends the DSD stream through a compatible transport. This engine converts DSD to PCM for Android AudioTrack. USB telemetry distinguishes the Android mixer match, decoder/AudioTrack format match, actual routed device and application DSP bypass. Hardware bit-perfect verification remains unavailable. Compressed offload stays disabled in the player.
+DSD64, DSD128 and DSD256 use the parser and DSD-to-PCM path. The app sends PCM to Android AudioTrack; it does not encapsulate DoP or transmit native DSD. USB telemetry distinguishes the Android mixer match, decoder/AudioTrack format match, actual routed device and application DSP bypass. These observations do not prove bit-perfect playback or measure USB samples electrically. Device verification remains pending; see [the device checklist](DEVICE-VERIFICATION.md). Compressed offload stays disabled in the player.
 
 ## Verification and release gate
 
@@ -45,7 +45,7 @@ Release signing, certificate continuity and the one-time migration are covered i
 
 ## Host performance
 
-The C++ FIR comparison used seven alternating runs of the Stage 11 and upgraded `dsd-host-test` binaries on the same shared x86_64 host, using the same compiler options. Each run decodes two seconds of stereo DSD into 88.2 kHz PCM. The FIR benchmark excludes JNI and input I/O.
+The following C++ FIR comparison is a historical host benchmark: seven alternating runs of Stage 11 and the then-upgraded `dsd-host-test` binaries on the same shared x86_64 host with the same compiler options. Each run decodes two seconds of stereo DSD into 88.2 kHz PCM. It excludes JNI and input I/O and is not a measurement of the current device build.
 
 | Input | Stage 11 median | Upgrade median | Maximum error vs. Float64 reference |
 | --- | ---: | ---: | ---: |
@@ -65,4 +65,4 @@ Run `java -cp "$KOTLIN_STDLIB:core/build/libs/core.jar" qa/DspHostBenchmark.java
 Skipping identity filters speeds up the flat EQ. The dense preset costs 2.18 ns/sample more with the new filter-bank and state handling. Neither benchmark measures AudioTrack, ARM hardware, device power, or end-to-end playback latency.
 
 
-See [production signing](production-signing.md) for the current procedure. The historical Stage 11 publisher reconstructed and uploaded already-signed APK bytes. Its signing certificate is retained only as a reference for the one-time migration.
+See [production signing](production-signing.md) for the current procedure. Earlier Stage 11 publisher details and signing certificate values are historical and apply only to the one-time migration.

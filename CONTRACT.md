@@ -1,4 +1,6 @@
-# Integration contract (stage1 reference; later user instructions take precedence)
+# Archived integration contract (Stage 1)
+
+This file records the original Stage 1 plan and is not a description of the current app. The checked-in source has advanced through later stages; use the root README, current release metadata and current feature documentation for the present implementation. Later user instructions took precedence over this historical contract.
 
 Update: user accepted stage1 on Xiaomi/SAF and authorized stages2–7 continuously.
 Each stage must pass build/test/lint before its one commit + tag stageN. On gate

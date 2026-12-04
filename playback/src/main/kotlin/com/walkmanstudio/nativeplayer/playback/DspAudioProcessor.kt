@@ -21,6 +21,10 @@ class DspAudioProcessor(private val state: DspState, private val quantizer: Tpdf
     private var partialSample = 0
     private var partialBytes = 0
     private var mediaId: String?=null
+    private var encoderDelayFrames=0
+    private var primingFramesRemaining=0
+    /** Samples reported as encoder priming are trimmed downstream; they must not seed audible DSP state. */
+    fun setEncoderDelayFrames(frames: Int) { encoderDelayFrames = frames.coerceAtLeast(0) }
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (state.config.get().sourceDirect && !floatOutput) return AudioProcessor.AudioFormat.NOT_SET
         if(sampleBytes(inputAudioFormat.encoding) == 0 || (!floatOutput && inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) || inputAudioFormat.channelCount !in 1..32 || inputAudioFormat.sampleRate !in 8000..768000)
@@ -31,6 +35,7 @@ class DspAudioProcessor(private val state: DspState, private val quantizer: Tpdf
     }
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         partialBytes=0;partialSample=0;nextChannel=0;mediaId=null;streamTags=ReplayGainInfo()
+        primingFramesRemaining=encoderDelayFrames
         val uid=streamMetadata.periodUid
         if(uid!=null && !streamMetadata.timeline.isEmpty) {
             val period=streamMetadata.timeline.getPeriodByUid(uid,Timeline.Period())
@@ -86,11 +91,14 @@ class DspAudioProcessor(private val state: DspState, private val quantizer: Tpdf
                 C.ENCODING_PCM_32BIT -> raw / 2147483648.0
                 else -> Float.fromBits(raw).toDouble()
             }
-            val processed = dsp.process(sample, channel)
+            val processed = if (primingFramesRemaining > 0) 0.0 else dsp.process(sample, channel)
             if (floatOutput) output.putFloat(processed.toFloat())
             else output.putShort(quantizer.quantize(processed, config.dither && dsp.needsDither))
             channel++
-            if (channel == inputAudioFormat.channelCount) channel = 0
+            if (channel == inputAudioFormat.channelCount) {
+                channel = 0
+                if (primingFramesRemaining > 0) primingFramesRemaining--
+            }
         }
         if (floatOutput && channel > 0) {
             val frameStart = output.position() - channel * 4

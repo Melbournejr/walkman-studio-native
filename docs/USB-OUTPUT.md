@@ -1,6 +1,8 @@
-# GĐ11 — Đo và cấu hình đường ra USB
+# GĐ11 — Đo và cấu hình đường ra USB (tài liệu lịch sử)
 
 API Android 34+; mặc định tắt. Tên công tắc trung tính cho tới khi thiết bị xác nhận đầy đủ. Không thêm thư viện. Không đổi FIR, EQ, DSD, tốc độ phát hay tự resample. Android 26–33 giữ đường ra cũ.
+
+Các thông tin kỹ thuật dưới đây mô tả giới hạn của cách đo. Bản cấu hình hiện tại nằm trong `release/production.properties`; trạng thái chạy thật chưa được xác nhận trong repo. Dùng [checklist thiết bị](DEVICE-VERIFICATION.md) để ghi kết quả cho từng bản APK.
 
 Ngoại lệ quyền đã được người dùng chấp thuận trong phiên: thêm duy nhất `MODIFY_AUDIO_SETTINGS` (normal permission). Android yêu cầu quyền này cho cả đặt và xoá mixer; yêu cầu ban đầu không thêm quyền không thể đồng thời thực hiện hai API đó. Không thay các quyền OTA stage10.
 
