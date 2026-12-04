@@ -17,16 +17,27 @@ data class PlaylistEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val
 data class PlaylistEntry(val playlistId: Long, val trackId: Long, val position: Long)
 data class FolderSummary(val path: String, val count: Long, val duration: Long, val coverKey: String?)
 data class AlbumSummary(val album: String, val artist: String, val count: Long, val duration: Long, val coverKey: String?)
+data class ArtistSummary(val name: String, val count: Long, val albumCount: Long, val coverKey: String?)
 data class SelectionSummary(val count: Long, val duration: Long)
+
+enum class TrackSortOrder(val label: String) {
+    TRACK("Số thứ tự bài"), TITLE("Tên bài"), ARTIST("Nghệ sĩ"), ALBUM("Album");
+
+    companion object {
+        fun fromSaved(value: String?): TrackSortOrder = entries.firstOrNull { it.name == value } ?: TRACK
+    }
+}
 
 /** Values are always bound SQL arguments, including literal %/_ in SAF file names. */
 data class TrackFilter(val rootId: String? = null, val folder: String? = null, val recursive: Boolean = true,
     val album: String? = null, val albumArtist: String? = null, val favorites: Boolean = false,
-    val playlist: Long? = null, val query: String = "", val shuffleSeed: Int? = null) {
+    val playlist: Long? = null, val query: String = "", val shuffleSeed: Int? = null,
+    val artist: String? = null, val sortOrder: TrackSortOrder = TrackSortOrder.TRACK) {
     fun encode(): String = JSONObject().apply {
         rootId?.let { put("root", it) }; folder?.let { put("folder", it) }; put("recursive", recursive)
         album?.let { put("album", it) }; albumArtist?.let { put("artist", it) }; put("favorites", favorites)
         playlist?.let { put("playlist", it) }; put("query", query.take(512)); shuffleSeed?.let { put("seed", it) }
+        artist?.let { put("artistFilter", it) }; put("sort", sortOrder.name)
     }.toString()
     companion object {
         fun decode(raw: String?): TrackFilter? = try {
@@ -34,7 +45,8 @@ data class TrackFilter(val rootId: String? = null, val folder: String? = null, v
                 fun text(k: String) = if (j.has(k)) j.getString(k) else null
                 TrackFilter(text("root"), text("folder"), j.optBoolean("recursive", true), text("album"), text("artist"),
                     j.optBoolean("favorites"), if (j.has("playlist")) j.getLong("playlist").takeIf { it > 0 } else null,
-                    j.optString("query").take(512), if (j.has("seed")) j.getInt("seed").and(Int.MAX_VALUE) else null)
+                    j.optString("query").take(512), if (j.has("seed")) j.getInt("seed").and(Int.MAX_VALUE) else null,
+                    text("artistFilter"), TrackSortOrder.fromSaved(j.optString("sort")))
             }
         } catch (_: Exception) { null }
     }
@@ -56,6 +68,8 @@ abstract class CollectionDao {
     abstract fun folders(root: String, prefix: String): Flow<List<FolderSummary>>
     @Query("SELECT album, COALESCE(albumArtist, artist, '') AS artist, COUNT(*) AS count, COALESCE(SUM(durationMs),0) AS duration, MIN(coverKey) AS coverKey FROM tracks WHERE album IS NOT NULL AND album != '' GROUP BY album, COALESCE(albumArtist, artist, '') ORDER BY album COLLATE NOCASE, artist")
     abstract fun albums(): PagingSource<Int, AlbumSummary>
+    @Query("SELECT artist AS name, COUNT(*) AS count, COUNT(DISTINCT album) AS albumCount, MIN(coverKey) AS coverKey FROM tracks WHERE artist IS NOT NULL AND artist != '' GROUP BY artist ORDER BY artist COLLATE NOCASE")
+    abstract fun artists(): PagingSource<Int, ArtistSummary>
 
     fun paging(filter: TrackFilter) = page(sql(filter, "t.*", null, 0, true))
     fun summary(filter: TrackFilter) = summaryQuery(sql(filter, "COUNT(*) AS count, COALESCE(SUM(t.durationMs),0) AS duration", null, 0, false))
@@ -75,6 +89,7 @@ abstract class CollectionDao {
         }
         f.album?.let { condition("t.album = ?", it) }
         f.albumArtist?.let { condition("COALESCE(t.albumArtist,t.artist,'') = ?", it) }
+        f.artist?.let { condition("t.artist = ?", it) }
         if (f.favorites) where.add("t.isFavorite = 1")
         f.playlist?.let { condition("e.playlistId = ?", it) }
         if (f.query.isNotBlank()) {
@@ -95,8 +110,18 @@ abstract class CollectionDao {
                 "e.position,t.id"
             }
             else -> {
-                anchor?.let { condition("(t.discSort,t.trackSort,t.naturalSortKey,t.name,t.documentId,t.id) $comparison (?,?,?,?,?,?)", it.discSort,it.trackSort,it.naturalSortKey,it.name,it.documentId,it.id) }
-                "t.discSort,t.trackSort,t.naturalSortKey,t.name,t.documentId,t.id"
+                val (columns, values) = when (f.sortOrder) {
+                    TrackSortOrder.TRACK -> listOf("t.discSort", "t.trackSort", "t.naturalSortKey", "t.name", "t.documentId", "t.id") to
+                        listOf<Any>(anchor?.discSort ?: 0, anchor?.trackSort ?: 0, anchor?.naturalSortKey.orEmpty(), anchor?.name.orEmpty(), anchor?.documentId.orEmpty(), anchor?.id ?: 0L)
+                    TrackSortOrder.TITLE -> listOf("COALESCE(NULLIF(t.title,''),t.name) COLLATE NOCASE", "t.naturalSortKey", "t.documentId", "t.id") to
+                        listOf<Any>(anchor?.let { row -> row.title?.takeIf { title -> title.isNotBlank() } ?: row.name }.orEmpty(), anchor?.naturalSortKey.orEmpty(), anchor?.documentId.orEmpty(), anchor?.id ?: 0L)
+                    TrackSortOrder.ARTIST -> listOf("COALESCE(t.artist,'') COLLATE NOCASE", "COALESCE(t.album,'') COLLATE NOCASE", "t.discSort", "t.trackSort", "t.naturalSortKey", "t.id") to
+                        listOf<Any>(anchor?.artist.orEmpty(), anchor?.album.orEmpty(), anchor?.discSort ?: 0, anchor?.trackSort ?: 0, anchor?.naturalSortKey.orEmpty(), anchor?.id ?: 0L)
+                    TrackSortOrder.ALBUM -> listOf("COALESCE(t.album,'') COLLATE NOCASE", "COALESCE(t.artist,'') COLLATE NOCASE", "t.discSort", "t.trackSort", "t.naturalSortKey", "t.id") to
+                        listOf<Any>(anchor?.album.orEmpty(), anchor?.artist.orEmpty(), anchor?.discSort ?: 0, anchor?.trackSort ?: 0, anchor?.naturalSortKey.orEmpty(), anchor?.id ?: 0L)
+                }
+                if (anchor != null) condition("(${columns.joinToString(",")}) $comparison (${columns.joinToString(",") { "?" }})", *values.toTypedArray())
+                columns.joinToString(",")
             }
         }
         var statement = "SELECT $fields FROM tracks t$join" + if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")

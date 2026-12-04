@@ -82,6 +82,7 @@ class LibraryRepository(context: Context, private val database: LibraryDatabase)
 
     val playlists = database.collectionDao().playlists()
     val albums = Pager(PagingConfig(pageSize = 40, enablePlaceholders = false)) { database.collectionDao().albums() }.flow
+    val artists = Pager(PagingConfig(pageSize = 60, enablePlaceholders = false)) { database.collectionDao().artists() }.flow
     val metadataProgress = workManager.getWorkInfosByTagFlow("walkman-metadata").combine(roots) { infos, _ ->
         val active = infos.filter { !it.state.isFinished }
         if (active.isEmpty()) null else "Đang đọc tag · ${active.sumOf { it.progress.getLong("processed", 0) }} bài trong lượt này"

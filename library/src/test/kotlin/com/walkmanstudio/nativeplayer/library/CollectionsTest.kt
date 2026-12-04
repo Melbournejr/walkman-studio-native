@@ -75,9 +75,44 @@ class CollectionsTest {
         db.libraryDao().toggleFavorite(2); assertEquals(0L,c.summary(f).first().count)
         assertTrue(c.queue(TrackFilter(query = "%")).isEmpty())
     }
+    @Test fun artistBrowserGroupsTagsAndArtistFilterKeepsOnlyMatchingTracks() = runBlocking(Dispatchers.IO) {
+        db.libraryDao().upsertTracks(listOf(
+            track(1, album = "One").copy(artist = "Ari", coverKey = "cover-a"),
+            track(2, album = "Two").copy(artist = "Ari", coverKey = "cover-b"),
+            track(3, album = "Other").copy(artist = "Bora"),
+            track(4, album = "Unknown").copy(artist = null),
+        ))
+        val artists = db.collectionDao().artists().load(PagingSource.LoadParams.Refresh(null, 20, false)) as PagingSource.LoadResult.Page
+        assertEquals(listOf("Ari", "Bora"), artists.data.map { it.name })
+        assertEquals(2L, artists.data.first().count)
+        assertEquals(2L, artists.data.first().albumCount)
+        assertEquals(listOf(1L, 2L), db.collectionDao().queue(TrackFilter(artist = "Ari")).map { it.id })
+    }
+    @Test fun chosenSortOrderKeepsQueueKeysetStableAcrossPages() = runBlocking(Dispatchers.IO) {
+        db.libraryDao().upsertTracks(listOf(
+            track(1).copy(title = "Zulu", artist = "Beta", album = "Two"),
+            track(2).copy(title = "Alpha", artist = "Gamma", album = "Three"),
+            track(3).copy(title = "Mike", artist = "Alpha", album = "One"),
+            track(4).copy(title = "Bravo", artist = "Alpha", album = "Four"),
+        ))
+        val c = db.collectionDao()
+        val expected = mapOf(
+            TrackSortOrder.TITLE to listOf(2L, 4L, 3L, 1L),
+            TrackSortOrder.ARTIST to listOf(4L, 3L, 1L, 2L),
+            TrackSortOrder.ALBUM to listOf(4L, 3L, 2L, 1L),
+        )
+        expected.forEach { (sort, ids) ->
+            val filter = TrackFilter(sortOrder = sort)
+            assertEquals(ids, c.queue(filter).map { it.id })
+            val first = c.queue(filter, limit = 2)
+            val second = c.queue(filter, first.last(), after = true, limit = 2)
+            assertEquals(ids, (first + second).map { it.id })
+        }
+    }
     @Test fun selectionRoundTripDoesNotTurnFileNamesIntoSql() {
         val filter = TrackFilter("r", "a' OR 1=1 %_/", false, "'Album", "A", true, 99, "Bài %_", 123)
         assertEquals(filter, TrackFilter.decode(filter.encode())); assertNull(TrackFilter.decode("broken"))
         assertNull(TrackFilter.decode("x".repeat(9000)))
+        assertEquals(TrackSortOrder.TRACK, TrackSortOrder.fromSaved("invalid"))
     }
 }

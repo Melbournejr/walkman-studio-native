@@ -109,6 +109,22 @@ class DspProcessorTest {
         val afterFlush = processor.output
         assertArrayEquals(floatArrayOf(-.5f, 0f, .5f), FloatArray(3) { afterFlush.float }, 0f)
     }
+    @Test fun encoderPrimingIsTrimmedWithoutSeedingTheAudibleEqualizerState() {
+        val config = DspConfig(false, List(10) { if (it == 5) 12.0 else 0.0 }, preventClipping = false, dither = false)
+        fun process(skipPriming: Boolean): FloatArray {
+            val processor = DspAudioProcessor(DspState(config), floatOutput = true)
+            processor.configure(AudioProcessor.AudioFormat(48000, 1, C.ENCODING_PCM_FLOAT))
+            processor.setEncoderDelayFrames(if (skipPriming) 1 else 0)
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            val input = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putFloat(1f).putFloat(0f)
+            input.flip()
+            processor.queueInput(input)
+            val output = processor.output
+            return FloatArray(output.remaining() / 4) { output.float }
+        }
+        assertArrayEquals(floatArrayOf(0f, 0f), process(skipPriming = true), 0f)
+        assertTrue(kotlin.math.abs(process(skipPriming = false)[1]) > 1e-6f)
+    }
 
     @Test fun ditherDefaultsOnAndLegacyPreferencesMigrateWithoutChangingEqOrReplayGain() {
         assertTrue(DspConfig().dither)
