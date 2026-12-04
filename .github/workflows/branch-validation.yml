@@ -1,0 +1,35 @@
+name: Branch validation
+
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: Test, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Provision Android SDK
+        run: bash .github/scripts/setup-android-sdk.sh build
+      - name: Run tests, lint and release build
+        run: |
+          python3 -m unittest discover -s qa -p test_production_policy.py
+          ./gradlew --console=plain --max-workers=2 \
+            :core:test :playback:hostNative :library:testDebugUnitTest \
+            :playback:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease \
+            :app:lintRelease :library:lintRelease :playback:lintRelease
