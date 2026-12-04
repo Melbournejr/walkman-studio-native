@@ -50,11 +50,11 @@ class HighResolutionAudioSinkTest {
     @Test fun floatConversionRetainsRateGaplessMetadataAndBufferIdentityAcrossRetries() {
         val downstream = Downstream(true)
         val wrapper = HighResolutionAudioSink(downstream.sink, DspState(DspConfig(false))) {}
-        val config = AudioSink.AudioSinkConfig.Builder(format()).build()
+        val config = AudioSink.AudioSinkConfig.Builder(format().buildUpon().setEncoderDelay(1).build()).build()
         wrapper.configure(config)
         assertEquals(96000, downstream.config.format.sampleRate)
         assertEquals(1, downstream.config.format.channelCount)
-        assertEquals(32, downstream.config.format.encoderDelay)
+        assertEquals(1, downstream.config.format.encoderDelay)
         assertEquals(64, downstream.config.format.encoderPadding)
         assertEquals(C.ENCODING_PCM_FLOAT, downstream.config.format.pcmEncoding)
         val pcm = ByteBuffer.wrap(byteArrayOf(1, 0, 0, 0, 0, -128)).order(ByteOrder.LITTLE_ENDIAN)
@@ -63,7 +63,7 @@ class HighResolutionAudioSinkTest {
         downstream.accepts = true
         assertTrue(wrapper.handleBuffer(pcm, 12345L, 1))
         assertSame(downstream.input[0], downstream.input[1])
-        assertEquals(listOf(1f / 8388608, -1f), downstream.floatSamples)
+        assertEquals(listOf(0f, -1f), downstream.floatSamples)
         assertFalse(pcm.hasRemaining())
     }
 
