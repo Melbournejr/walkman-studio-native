@@ -32,4 +32,11 @@ jobs:
           ./gradlew --console=plain --max-workers=2 \
             :core:test :playback:hostNative :library:testDebugUnitTest \
             :playback:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease \
-            :app:lintRelease :library:lintRelease :playback:lintRelease
+            :app:assembleReview :app:lintRelease :app:lintReview \
+            :library:lintRelease :playback:lintRelease
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mio-player-review-${{ github.sha }}
+          path: app/build/outputs/apk/review/app-review.apk
+          if-no-files-found: error
+          retention-days: 7
