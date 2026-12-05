@@ -28,6 +28,8 @@ android {
         create("review") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".review"
+            versionNameSuffix = "-review"
             matchingFallbacks += "release"
         }
     }
