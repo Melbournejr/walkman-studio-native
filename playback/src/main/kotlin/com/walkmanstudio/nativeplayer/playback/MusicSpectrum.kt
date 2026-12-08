@@ -175,6 +175,7 @@ internal fun spectrumBands(samples: FloatArray, sampleRate: Int): List<Float> {
     val lower = 40.0
     val upper = minOf(16_000.0, sampleRate / 2.0)
     val levels = FloatArray(BAND_COUNT)
+    val populated = BooleanArray(BAND_COUNT)
     if (upper <= lower) return levels.toList()
     for (bin in 1 until WINDOW_SIZE / 2) {
         val frequency = bin.toDouble() * sampleRate / WINDOW_SIZE
@@ -183,6 +184,20 @@ internal fun spectrumBands(samples: FloatArray, sampleRate: Int): List<Float> {
         val amplitude = sqrt(real[bin] * real[bin] + imag[bin] * imag[bin]) * 4 / WINDOW_SIZE
         val level = ((20 * log10(amplitude.coerceAtLeast(1e-9)) + 65) / 65).toFloat().coerceIn(0f, 1f)
         levels[band] = maxOf(levels[band], level)
+        populated[band] = true
+    }
+    // Low-frequency logarithmic bands can fall between FFT bins. Interpolate only
+    // those bands so silence remains silent and every displayed band has data.
+    for (band in levels.indices) {
+        if (populated[band]) continue
+        val left = (band - 1 downTo 0).firstOrNull { populated[it] }
+        val right = (band + 1 until BAND_COUNT).firstOrNull { populated[it] }
+        levels[band] = when {
+            left == null && right == null -> 0f
+            left == null -> levels[right!!]
+            right == null -> levels[left]
+            else -> levels[left] + (levels[right] - levels[left]) * (band - left).toFloat() / (right - left)
+        }
     }
     return levels.toList()
 }

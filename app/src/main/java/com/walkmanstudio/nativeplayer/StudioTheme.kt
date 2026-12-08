@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -66,11 +68,10 @@ internal fun mioDarkTheme(appearance: String) =
 
 @Composable
 fun StudioTheme(appearance: String, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (mioDarkTheme(appearance)) StudioDark else StudioLight,
-        typography = MioTypography,
-        content = content,
-    )
+    val colors = if (mioDarkTheme(appearance)) StudioDark else StudioLight
+    MaterialTheme(colorScheme = colors, typography = MioTypography) {
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+    }
 }
 
 

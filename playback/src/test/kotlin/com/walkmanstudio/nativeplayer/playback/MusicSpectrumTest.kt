@@ -30,6 +30,15 @@ class MusicSpectrumTest {
         assertTrue(peak(1600) < peak(6400))
     }
 
+    @Test fun narrowBassBandsAreFilledWithoutInventingSignalInSilence() {
+        val rate = 48000
+        val tone = FloatArray(1024) { (.7 * sin(2 * PI * 94 * it / rate)).toFloat() }
+        val bands = spectrumBands(tone, rate)
+        assertTrue("Bands between populated bass FFT bins interpolate a nonzero value", bands[1] > 0f)
+        assertTrue(bands[2] > 0f)
+        assertTrue(spectrumBands(FloatArray(1024), rate).all { it == 0f })
+    }
+
     @Test fun consumesOnlyAcceptedPcmAndLeavesBufferCursorAndBytesAlone() = runBlocking {
         val tap = PcmSpectrumTap(C.ENCODING_PCM_16BIT, 48000, 2)
         val match = launch(start = CoroutineStart.UNDISPATCHED) {
