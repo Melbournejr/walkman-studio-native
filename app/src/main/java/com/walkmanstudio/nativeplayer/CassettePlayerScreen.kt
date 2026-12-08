@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -82,13 +83,15 @@ fun CassettePlayerScreen(
                 .filter(String::isNotBlank).joinToString(" · ")
             val red = if (theme.dark) Color(0xFFFF6969) else Color(0xFFB4232C)
             val artwork: @Composable (Modifier) -> Unit = { artModifier ->
-                NowPlayingVisual(mode, theme, state.title, state.artist, position, state.durationMs,
-                    state.playing, deckSeeking || preview != null, { deckSeeking = it }, actions.seek,
-                    artModifier.testTag("cassette-art").onGloballyPositioned {
-                        val bounds = it.boundsInWindow()
-                        artworkVisible = bounds.width > 0f && bounds.height > 0f
-                    }, visible = visible && artworkVisible, durationKnown = known, seekEnabled = canSeek,
-                    albumArt = albumArt)
+                CassetteDeckHousing(theme, artModifier.onGloballyPositioned {
+                    val bounds = it.boundsInWindow()
+                    artworkVisible = bounds.width > 0f && bounds.height > 0f
+                }) {
+                    NowPlayingVisual(mode, theme, state.title, state.artist, position, state.durationMs,
+                        state.playing, deckSeeking || preview != null, { deckSeeking = it }, actions.seek,
+                        Modifier.fillMaxSize().testTag("cassette-art").graphicsLayer { scaleX = .94f; scaleY = .94f }, visible = visible && artworkVisible,
+                        durationKnown = known, seekEnabled = canSeek, albumArt = albumArt)
+                }
             }
             val seek: @Composable (Boolean) -> Unit = { inline ->
                 ProgressAndTime(state.durationMs, position, progress, canSeek, red, theme, inline,
@@ -160,7 +163,10 @@ fun CassettePlayerScreen(
                         }
                         Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(24.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            PreviousButton(actions.previous); PlayButton(state.requested, actions.toggle); NextButton(actions.next)
+                            MechanicalTransport(theme, state.requested, state.playbackState,
+                                transportAnimationAllowed(true, false) && visible,
+                                actions.toggle, actions.previous, actions.next,
+                                Modifier.fillMaxWidth().height(72.dp))
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             TextButton(onClick = actions.queue, contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp), modifier = Modifier.weight(1.25f).heightIn(min = 48.dp)

@@ -73,7 +73,11 @@ fun NowPlaying(model:PlaybackViewModel,artwork:Modifier,theme:WalkmanTheme,mode:
         NowPlayingMode.CASSETTE -> MaterialTheme.colorScheme
         else -> theme.colors
     }
-    MaterialTheme(colorScheme = colors) { NowPlayingContent(model, artwork, theme, mode, chooseTheme, chooseMode, favorite, close) }
+    MaterialTheme(colorScheme = colors) {
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
+            NowPlayingContent(model, artwork, theme, mode, chooseTheme, chooseMode, favorite, close)
+        }
+    }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
