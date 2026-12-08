@@ -37,9 +37,12 @@ class PlayerDisplaySettingsTest {
         assertEquals(NowPlayingMode.CLASSIC,PlayerDisplaySettings.read(context))
         NowPlayingMode.entries.forEach { mode ->
             PlayerDisplaySettings.write(context,mode)
-            assertEquals(mode,PlayerDisplaySettings.read(context))
+            assertEquals(if (mode == NowPlayingMode.CASSETTE_CLASSIC) NowPlayingMode.CASSETTE else mode,
+                PlayerDisplaySettings.read(context))
             assertEquals(WalkmanTheme.RH1.id,prefs.getString("walkman",null))
         }
+        prefs.edit().putString("playerDisplay","cassette_classic").commit()
+        assertEquals(NowPlayingMode.CASSETTE, PlayerDisplaySettings.read(context))
         prefs.edit().putString("playerDisplay","unknown-future-mode").commit()
         assertEquals(NowPlayingMode.CLASSIC,PlayerDisplaySettings.read(context))
     }

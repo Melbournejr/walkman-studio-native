@@ -48,7 +48,11 @@ enum class NowPlayingMode(val id: String, val label: String) {
     CASSETTE_CLASSIC("cassette_classic", "Cassette cổ điển");
 
     val isCassette: Boolean get() = this == CASSETTE || this == CASSETTE_CLASSIC
-    companion object { fun find(id: String?) = entries.firstOrNull { it.id == id } ?: CLASSIC }
+    companion object {
+        val available = listOf(CLASSIC, CASSETTE, VINYL)
+        fun find(id: String?) = if (id == CASSETTE_CLASSIC.id) CASSETTE
+            else entries.firstOrNull { it.id == id } ?: CLASSIC
+    }
 }
 
 /** Geometry in normalized units; tape area (radius squared) is conserved. */

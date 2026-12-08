@@ -64,8 +64,7 @@ class MainActivity : ComponentActivity() {
             val walkman by model.walkmanTheme.collectAsStateWithLifecycle()
             val mode by model.nowPlayingMode.collectAsStateWithLifecycle()
             val alwaysLandscape by model.cassetteLandscape.collectAsStateWithLifecycle()
-            val dark = if (nowPlaying && mode == NowPlayingMode.CASSETTE) true
-                else if (nowPlaying && mode != NowPlayingMode.CLASSIC) walkman.dark else mioDarkTheme(appearance)
+            val dark = if (nowPlaying && mode == NowPlayingMode.VINYL) walkman.dark else mioDarkTheme(appearance)
             val immersive = nowPlaying && mode == NowPlayingMode.CASSETTE &&
                 LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             SideEffect {

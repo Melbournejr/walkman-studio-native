@@ -13,6 +13,7 @@ object PlayerDisplaySettings {
         context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getString("playerDisplay", null)
     )
     fun write(context: Context, mode: NowPlayingMode) {
-        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putString("playerDisplay", mode.id).apply()
+        val selected = if (mode == NowPlayingMode.CASSETTE_CLASSIC) NowPlayingMode.CASSETTE else mode
+        context.getSharedPreferences("appearance", Context.MODE_PRIVATE).edit().putString("playerDisplay", selected.id).apply()
     }
 }

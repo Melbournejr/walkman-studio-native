@@ -64,10 +64,10 @@ internal fun MioSettingsContent(
                 }
                 HorizontalDivider()
                 Text("Chế độ Đang phát", style = MaterialTheme.typography.titleMedium)
-                NowPlayingMode.entries.forEach { mode ->
+                NowPlayingMode.available.forEach { mode ->
                     MioRadioRow(mode.label, displayMode == mode) { model.setNowPlayingMode(mode) }
                 }
-                Text("Bảng màu cassette cổ điển và đĩa than", style = MaterialTheme.typography.titleMedium)
+                Text("Bảng màu đĩa than", style = MaterialTheme.typography.titleMedium)
                 WalkmanTheme.entries.forEach { color ->
                     MioRadioRow(color.model, theme == color) { model.setWalkmanTheme(color) }
                 }

@@ -72,6 +72,7 @@ class TransportGeometryTest {
 
     @Test fun unknownSavedModeFallsBackToClassicWithoutChangingKnownModes() {
         assertEquals(NowPlayingMode.CLASSIC, NowPlayingMode.find("future"))
-        NowPlayingMode.entries.forEach { assertEquals(it, NowPlayingMode.find(it.id)) }
+        NowPlayingMode.available.forEach { assertEquals(it, NowPlayingMode.find(it.id)) }
+        assertEquals(NowPlayingMode.CASSETTE, NowPlayingMode.find("cassette_classic"))
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -268,6 +269,32 @@ class MioScreensTest {
                 drawLine(palette[1].copy(alpha = .24f), Offset(x, y), Offset(x + size.width * .17f, y), 1f)
             }
         }
+    }
+
+    @Test fun retroShellFollowsThemeAndHardwareRemainsReadable() {
+        val packs = mutableStateOf(StudioTape.packs(0.0, 240000))
+        var light by mutableStateOf(false)
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            val scheme = if (light) StudioLight else StudioDark
+            MaterialTheme(colorScheme = WalkmanTheme.MIO.colors) {
+                Surface(Modifier.size(390.dp, 844.dp).testTag("mio-preview")) {
+                    MioCassetteSprites(CassetteScreenState(title = "Bên kia mùa mưa", artist = "Nghệ sĩ"),
+                        CassetteActions(), packs, Modifier, {}, appColors = scheme)
+                }
+            }
+        }
+        compose.onNodeWithText("Retro Studio").assertIsDisplayed()
+        compose.onAllNodesWithText("Bên kia mùa mưa").assertCountEquals(2)
+        savePreview("retro-unified-dark", view)
+        compose.runOnIdle { light = true }
+        compose.onNodeWithText("Retro Studio").assertIsDisplayed()
+        compose.onAllNodesWithText("Bên kia mùa mưa").assertCountEquals(2)
+        savePreview("retro-unified-light", view)
+        assertTrue(contrast(StudioDark.onBackground, StudioDark.background) >= 4.5)
+        assertTrue(contrast(StudioLight.onBackground, StudioLight.background) >= 4.5)
+        assertTrue(contrast(WalkmanTheme.MIO.ink, Color(0xFF0E0E0E)) >= 4.5)
     }
 
     @Test fun spriteReelsMoveIndependentlyOfHousing() {

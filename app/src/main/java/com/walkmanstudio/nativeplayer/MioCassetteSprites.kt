@@ -22,6 +22,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.imageResource
@@ -86,26 +88,36 @@ private fun Sprite(sprite: CassetteSprite, modifier: Modifier) {
 internal fun MioCassetteSprites(
     state: CassetteScreenState, actions: CassetteActions, packs: State<TapePacks>,
     tapeSeek: Modifier, seek: @Composable (Boolean) -> Unit, visible: Boolean = true,
+    appColors: ColorScheme = MaterialTheme.colorScheme,
 ) {
     val colors = MaterialTheme.colorScheme
     val title = state.title.ifBlank { "Chưa chọn bài" }
     val radial = LocalSpectrumOptions.current.style == MioSpectrumStyle.RADIAL
-    BoxWithConstraints(Modifier.fillMaxSize().mioGraphite().clipToBounds()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(appColors.background).clipToBounds()) {
         // Keep the approved 390 dp portrait scale on large phones. On short
         // windows, scroll before shrinking the hardware below a usable width.
         if (maxWidth > maxHeight) {
-            MioLandscapeCassette(state, actions, packs, tapeSeek, seek, visible)
+            MioLandscapeCassette(state, actions, packs, tapeSeek, seek, visible, appColors)
             return@BoxWithConstraints
         }
-        val canvasWidth = minOf(maxWidth * 1.018f, 390.dp * 1.018f,
-            (maxHeight * (941f / 1672f)).coerceAtLeast(320.dp))
+        val canvasWidth = minOf((maxWidth - 16.dp).coerceAtLeast(1.dp), 390.dp,
+            (maxHeight * (941f / 1672f)).coerceAtLeast(300.dp))
         val unit = canvasWidth / 941
         val canvasHeight = unit * 1672
         val top = ((maxHeight - canvasHeight).coerceAtLeast(0.dp) * .42f).coerceAtMost(40.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.requiredWidth(canvasWidth).height(canvasHeight)) {
-                Sprite(housing, housing.bounds.place(unit))
+                Sprite(housing, housing.bounds.place(unit).drawWithContent {
+                    val shape = Path().apply {
+                        addRoundRect(androidx.compose.ui.geometry.RoundRect(
+                            left = unit.toPx() * 20, top = unit.toPx() * 154,
+                            right = unit.toPx() * 920, bottom = unit.toPx() * 1603,
+                            radiusX = unit.toPx() * 48, radiusY = unit.toPx() * 48,
+                        ))
+                    }
+                    clipPath(shape) { this@drawWithContent.drawContent() }
+                })
                 Spacer(CassetteRect(20, 154, 900, 1449).place(unit).testTag("mio-case"))
                 MioTapeFace(state, packs, tapeSeek, unit, originY = 0)
 
@@ -137,17 +149,14 @@ internal fun MioCassetteSprites(
                 Row(Modifier.offset(unit * 78, unit * 1440).width(unit * 785), horizontalArrangement = Arrangement.SpaceBetween) {
                     MioCassetteUtilities(state, actions)
                 }
-                Row(Modifier.offset(y = unit * 28).fillMaxWidth().padding(horizontal = 17.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = actions.close) { StudioIcon(R.drawable.ic_expand, "Trở lại") }
-                    TextButton(onClick = actions.palette, modifier = Modifier.heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(22.dp), colors = ButtonDefaults.textButtonColors(
-                            containerColor = Color(0xFF1C1C1D), contentColor = colors.onSurface)) {
-                        Text("Retro Studio")
-                        Spacer(Modifier.width(10.dp))
-                        StudioIcon(R.drawable.ic_expand, modifier = Modifier.size(15.dp))
+                CompositionLocalProvider(LocalContentColor provides appColors.onBackground) {
+                    Row(Modifier.offset(y = unit * 28).fillMaxWidth().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = actions.close) { StudioIcon(R.drawable.ic_expand, "Trở lại") }
+                        Text("Retro Studio", style = MaterialTheme.typography.titleMedium,
+                            color = appColors.onBackground, maxLines = 1)
+                        IconButton(onClick = actions.palette) { StudioIcon(R.drawable.ic_more, "Tùy chọn Retro") }
                     }
-                    IconButton(onClick = actions.palette) { StudioIcon(R.drawable.ic_more, "Tùy chọn Retro") }
                 }
             }
         }
@@ -156,17 +165,21 @@ internal fun MioCassetteSprites(
 
 @Composable
 private fun MioLandscapeCassette(state: CassetteScreenState, actions: CassetteActions, packs: State<TapePacks>,
-    tapeSeek: Modifier, seek: @Composable (Boolean) -> Unit, visible: Boolean) {
+    tapeSeek: Modifier, seek: @Composable (Boolean) -> Unit, visible: Boolean, appColors: ColorScheme) {
     val colors = MaterialTheme.colorScheme
     val latched = CassetteKeyModel.latched(state.requested, state.playbackState)
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp).testTag("mio-landscape-deck"),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = actions.close) { StudioIcon(R.drawable.ic_expand, "Trở lại") }
-            Text("Retro Studio", Modifier.weight(1f), color = colors.primary, maxLines = 1,
-                style = MaterialTheme.typography.titleMedium, overflow = TextOverflow.Ellipsis)
-            MioCassetteUtilities(state, actions)
-            IconButton(onClick = actions.palette) { StudioIcon(R.drawable.ic_more, "Tùy chọn Retro") }
+        MaterialTheme(colorScheme = appColors) {
+            CompositionLocalProvider(LocalContentColor provides appColors.onBackground) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = actions.close) { StudioIcon(R.drawable.ic_expand, "Trở lại") }
+                Text("Retro Studio", Modifier.weight(1f), color = appColors.onBackground, maxLines = 1,
+                    style = MaterialTheme.typography.titleMedium, overflow = TextOverflow.Ellipsis)
+                MioCassetteUtilities(state, actions)
+                IconButton(onClick = actions.palette) { StudioIcon(R.drawable.ic_more, "Tùy chọn Retro") }
+            }
+            }
         }
         val panelShape = RoundedCornerShape(15.dp)
         Row(Modifier.fillMaxWidth().weight(1f).clip(panelShape)
@@ -217,7 +230,7 @@ private fun MioCassetteUtilities(state: CassetteScreenState, actions: CassetteAc
 private fun MioTapeFace(state: CassetteScreenState, packs: State<TapePacks>, tapeSeek: Modifier,
     unit: Dp, originY: Int) {
     val colors = MaterialTheme.colorScheme
-    val labelInk = Color(0xFF35271B)
+    val labelInk = Color(0xFF281A10)
     val title = state.title.ifBlank { "Chưa chọn bài" }
     Sprite(tapeBed, tapeBed.bounds.place(unit, originY))
     val winding by remember(packs) {
@@ -295,7 +308,7 @@ private fun MioTapeFace(state: CassetteScreenState, packs: State<TapePacks>, tap
         Row(Modifier.fillMaxSize().padding(start = unit * 108, end = unit * 32),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicText(title, Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge.copy(color = labelInk, fontFamily = FontFamily.Cursive, fontStyle = FontStyle.Normal, fontWeight = FontWeight.Normal),
+                style = MaterialTheme.typography.titleLarge.copy(color = labelInk, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(11.sp, 28.sp, 1.sp))
             VerticalDivider(Modifier.height(unit * 48), color = labelInk.copy(alpha = .35f))
@@ -383,7 +396,7 @@ private fun MioCassetteKey(sprite: CassetteSprite, description: String, action: 
         }, contentAlignment = Alignment.Center) {
             if (texture != null) Sprite(sprite, Modifier.matchParentSize())
             if (icon != null) Icon(painterResource(icon), null, Modifier.size(27.dp),
-                tint = if (brass) Color(0xFF35271B) else Color(0xFFF3E6D4))
+                tint = if (brass) Color(0xFF281A10) else Color(0xFFF3E6D4))
         }
     }
 }

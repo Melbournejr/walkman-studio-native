@@ -70,7 +70,7 @@ internal fun MioMiniPlayer(state: PlaybackUi, open: () -> Unit, toggle: () -> Un
 fun NowPlaying(model:PlaybackViewModel,artwork:Modifier,theme:WalkmanTheme,mode:NowPlayingMode,chooseTheme:(WalkmanTheme)->Unit,chooseMode:(NowPlayingMode)->Unit,favorite:(TrackEntity)->Unit,close:()->Unit) {
     val colors = when (mode) {
         NowPlayingMode.CLASSIC -> MaterialTheme.colorScheme
-        NowPlayingMode.CASSETTE -> WalkmanTheme.MIO.colors
+        NowPlayingMode.CASSETTE -> MaterialTheme.colorScheme
         else -> theme.colors
     }
     MaterialTheme(colorScheme = colors) { NowPlayingContent(model, artwork, theme, mode, chooseTheme, chooseMode, favorite, close) }
@@ -126,7 +126,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
                 DropdownMenuItem(text = { Text("Audio Lab") }, onClick = { displayMenu = false; actions.sound() })
                 HorizontalDivider()
             }
-            NowPlayingMode.entries.forEach { choice ->
+            NowPlayingMode.available.forEach { choice ->
                 DropdownMenuItem(text = { Text(choice.label) }, onClick = { chooseMode(choice); displayMenu = false })
             }
             if (supportsSpectrum) {

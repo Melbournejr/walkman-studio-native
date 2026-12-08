@@ -61,6 +61,7 @@ internal fun CassetteDeckScreen(
     visible: Boolean,
     studio: Boolean,
 ) {
+    val appColors = MaterialTheme.colorScheme
     CompositionLocalProvider(LocalContentColor provides theme.ink) {
         MaterialTheme(colorScheme = theme.colors) {
             var preview by remember(state.title, state.durationMs, state.timelineKnown, state.seekEnabled) {
@@ -148,7 +149,7 @@ internal fun CassetteDeckScreen(
                     val packs = rememberStudioTape(state.trackId, position, if (known) state.durationMs else 0L,
                         state.playing && animations && dragging == null && preview == null,
                         state.tapeDiscontinuity, actions.readPosition)
-                    MioCassetteSprites(state, actions, packs, deckSeek, seek, visible)
+                    MioCassetteSprites(state, actions, packs, deckSeek, seek, visible, appColors)
                 } else if (maxWidth > maxHeight) {
                     // Landscape is a full-width instrument panel. Its tape artwork is
                     // redrawn for this viewport; the portrait cassette is never stretched.
