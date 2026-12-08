@@ -12,6 +12,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -147,6 +150,7 @@ fun NowPlayingVisual(
     onSeekingChange: (Boolean) -> Unit, onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier, visible: Boolean = true,
     durationKnown: Boolean = durationMs > 0, seekEnabled: Boolean = durationMs > 0,
+    showVinylLabel: Boolean = true,
     albumArt: @Composable (Modifier) -> Unit,
 ) {
     val safeDuration = durationMs.coerceAtLeast(0)
@@ -184,36 +188,30 @@ fun NowPlayingVisual(
     Box(modifier.then(seekModifier), contentAlignment = Alignment.Center) {
         when (mode) {
             NowPlayingMode.CASSETTE, NowPlayingMode.CASSETTE_CLASSIC -> CassetteFace(theme, title, artist, displayProgress, (displayProgress * safeDuration).toLong(), rotation, durationKnown)
-            NowPlayingMode.VINYL -> VinylFace(theme, title, displayProgress, !playing || seeking || dragged != null, rotation, albumArt)
+            NowPlayingMode.VINYL -> VinylFace(theme, title, displayProgress, !playing || seeking || dragged != null, rotation, showVinylLabel, albumArt)
             NowPlayingMode.CLASSIC -> albumArt(Modifier.fillMaxSize())
         }
     }
 }
 
 @Composable
-private fun VinylFace(theme: WalkmanTheme, title: String, progress: Float, lifted: Boolean, rotation: State<Double>, albumArt: @Composable (Modifier) -> Unit) {
+private fun VinylFace(theme: WalkmanTheme, title: String, progress: Float, lifted: Boolean, rotation: State<Double>, showLabel: Boolean, albumArt: @Composable (Modifier) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val diameter = size.minDimension * .76f
-            val center = Offset(size.width * .46f, size.height * .41f)
-            drawRoundRect(theme.face, cornerRadius = CornerRadius(16.dp.toPx()))
-            drawCircle(Color(0xFF080B0C), diameter / 2 + 3.dp.toPx(), center)
-            // Concentric vector grooves; rotational marker and label carry visible movement.
-            repeat(42) { groove -> drawCircle(Color(0xFF485052).copy(alpha = if (groove % 4 == 0) .55f else .25f), diameter * (.19f + groove * .0072f), center, style = Stroke(.65.dp.toPx())) }
-            rotate((rotation.value % 360).toFloat(), center) {
-                drawArc(Color.White.copy(alpha = .07f), 200f, 38f, false, center - Offset(diameter / 2, diameter / 2), Size(diameter, diameter), style = Stroke(diameter * .16f))
-                drawCircle(theme.accent, 2.dp.toPx(), center + Offset(0f, -diameter * .45f))
-            }
-            drawCircle(theme.accent, diameter * .165f, center)
-        }
+        Image(painterResource(R.drawable.vinyl_deck), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        // The record and cover rotate as independent layers above the fixed housing.
+        Image(painterResource(R.drawable.vinyl_record), contentDescription = null,
+            modifier = Modifier.offset(x = -maxWidth * .04f, y = -maxHeight * .03f)
+                .size(minOf(maxWidth, maxHeight) * .82f)
+                .graphicsLayer { rotationZ = (rotation.value % 360).toFloat() }.clip(CircleShape),
+            contentScale = ContentScale.FillBounds)
         // Explicit square then circular outer clip keeps every cover/placeholder circular.
-        Box(Modifier.offset(x = -maxWidth * .04f, y = -maxHeight * .09f).size(minOf(maxWidth, maxHeight) * .24f)
+        Box(Modifier.offset(x = -maxWidth * .04f, y = -maxHeight * .03f).size(minOf(maxWidth, maxHeight) * .24f)
             .graphicsLayer { rotationZ = (rotation.value % 360).toFloat() }.clip(CircleShape)) { albumArt(Modifier.fillMaxSize()) }
         Canvas(Modifier.fillMaxSize()) {
-            val center = Offset(size.width * .46f, size.height * .41f)
+            val center = Offset(size.width * .46f, size.height * .47f)
             drawCircle(theme.ink, 3.dp.toPx(), center)
             val pivot = Offset(size.width * .88f, size.height * .16f)
-            val diameter = size.minDimension * .76f
+            val diameter = size.minDimension * .82f
             val contact = TransportGeometry.stylusPoint(progress, center, diameter)
             val head = if (lifted) pivot + Offset(-diameter * .055f, diameter * .41f) else contact
             val elbow = pivot + (head - pivot) * .78f + Offset(diameter * .025f, 0f)
@@ -227,11 +225,11 @@ private fun VinylFace(theme: WalkmanTheme, title: String, progress: Float, lifte
             drawCircle(theme.body, size.minDimension * .055f, pivot)
             drawCircle(theme.accent, size.minDimension * .035f, pivot)
         }
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = maxHeight * .025f)
-            .width(maxWidth * .88f).height(maxHeight * .20f)
-            .background(theme.display.copy(alpha = .96f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+        if (showLabel) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = maxHeight * .025f)
+            .width(maxWidth * .60f).height(maxHeight * .08f)
+            .background(Color(0xDD11100F), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
             .padding(horizontal = 8.dp, vertical = 2.dp)) {
-            WordFitLabel(title.ifBlank { "Chưa chọn bài" }, theme.displayInk,
+            WordFitLabel(title.ifBlank { "Chưa chọn bài" }, Color(0xFFF5E4CA),
                 modifier = Modifier.fillMaxSize(), testTag = "vinyl-label", minFontSp = 12, maxFontSp = 20)
         }
     }

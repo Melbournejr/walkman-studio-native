@@ -141,6 +141,9 @@ abstract class LibraryDao {
     @Query("SELECT * FROM tracks WHERE id = :id")
     abstract fun observeTrack(id: Long): Flow<TrackEntity?>
 
+    @Query("UPDATE tracks SET title = :title, artist = :artist, album = :album WHERE id = :id")
+    abstract suspend fun updateUserMetadata(id: Long, title: String, artist: String, album: String)
+
     @Query("UPDATE tracks SET isFavorite = NOT isFavorite WHERE id = :id")
     abstract suspend fun toggleFavorite(id: Long)
 

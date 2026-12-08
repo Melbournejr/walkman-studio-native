@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.walkmanstudio.nativeplayer.library.TrackEntity
 import com.walkmanstudio.nativeplayer.library.LibraryDatabase
+import com.walkmanstudio.nativeplayer.library.UserMetadata
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.flow.flowOf
 
@@ -36,7 +37,9 @@ fun clockTime(ms: Long): String = "${ms.coerceAtLeast(0) / 60000}:${(ms.coerceAt
 fun PlaybackPanel(model: PlaybackViewModel, artwork: Modifier = Modifier, open: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val track by model.currentTrack.collectAsStateWithLifecycle()
-    MioMiniPlayer(state, open, model::toggle, model::next) { TrackCover(track, artwork.then(it)) }
+    val context = LocalContext.current
+    val display = track?.takeIf { it.id.toString() == state.id }?.let { state.withUserMetadata(context, it) } ?: state
+    MioMiniPlayer(display, open, model::toggle, model::next) { TrackCover(track, artwork.then(it)) }
 }
 
 @Composable
@@ -84,7 +87,7 @@ fun NowPlaying(model:PlaybackViewModel,artwork:Modifier,theme:WalkmanTheme,mode:
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:WalkmanTheme,mode:NowPlayingMode,chooseTheme:(WalkmanTheme)->Unit,chooseMode:(NowPlayingMode)->Unit,favorite:(TrackEntity)->Unit, close: () -> Unit) {
-    val state by model.state.collectAsStateWithLifecycle()
+    val playbackState by model.state.collectAsStateWithLifecycle()
     val track by model.currentTrack.collectAsStateWithLifecycle()
     val signal by model.signal.collectAsStateWithLifecycle()
     val dsp by model.dsp.collectAsStateWithLifecycle()
@@ -92,6 +95,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
     var sheet by remember { mutableStateOf(false) }
     var sheetMode by remember { mutableStateOf("sound") }
     var details by remember { mutableStateOf(false) }
+    var lyrics by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE)
@@ -108,13 +112,14 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
     val visible = if (mode == NowPlayingMode.CASSETTE) !(sheet && sheetMode == "queue")
         else !sheet && !details && !displayMenu
     val nowPlayingActivity = androidx.activity.compose.LocalActivity.current
-    SpectrumRefreshRate(nowPlayingActivity?.window, spectrum.fps, supportsSpectrum && visible && state.playing)
+    SpectrumRefreshRate(nowPlayingActivity?.window, spectrum.fps, supportsSpectrum && visible && playbackState.playing)
     fun selectSpectrum(options: MioSpectrumOptions) {
         spectrum = options
         preferences.edit().putString("spectrumStyle", options.style.name).putInt("spectrumFps", options.fps).apply()
         displayMenu = false
     }
-    val current = track?.takeIf { it.id.toString() == state.id }
+    val current = track?.takeIf { it.id.toString() == playbackState.id }
+    val state = current?.let { playbackState.withUserMetadata(context, it) } ?: playbackState
     BackHandler(onBack = close)
     val actions = CassetteActions(
         toggle = model::toggle, previous = model::previous, next = model::next,
@@ -125,6 +130,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
     )
     val displayOptions: @Composable () -> Unit = {
         DropdownMenu(displayMenu, { displayMenu = false }) {
+            DropdownMenuItem(text = { Text("Lời bài hát và thông tin") }, enabled = current != null, onClick = { displayMenu = false; lyrics = true })
             if (mode == NowPlayingMode.CLASSIC) {
                 DropdownMenuItem(text = { Text("Hàng đợi") }, onClick = { displayMenu = false; actions.queue() })
                 DropdownMenuItem(text = { Text("Audio Lab") }, onClick = { displayMenu = false; actions.sound() })
@@ -192,6 +198,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
             }
         }
     }
+    if (lyrics && current != null) LyricsDialog(current) { lyrics = false }
     if (sheet && sheetMode == "queue") {
         BackHandler { sheet = false }
         val queue by model.queue.collectAsStateWithLifecycle()
@@ -224,3 +231,9 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
         confirmButton = { TextButton(onClick = { details = false }) { Text("Đóng") } })
 }
 
+
+private fun PlaybackUi.withUserMetadata(context: android.content.Context, track: TrackEntity) = copy(
+    title = UserMetadata.title(context, track) ?: title,
+    artist = UserMetadata.artist(context, track) ?: artist,
+    album = UserMetadata.album(context, track) ?: album,
+)

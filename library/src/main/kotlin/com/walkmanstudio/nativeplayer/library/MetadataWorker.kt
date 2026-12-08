@@ -74,7 +74,7 @@ class MetadataWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     if (!sameSourceStamp(current, parsed.track)) return@mapNotNull null
                     val tag = parsed.tags
                     if (tag == null) current.copy(metadataVersion = MetadataReader.VERSION, metadataError = parsed.error)
-                    else current.copy(title = tag.title, artist = tag.artist, album = tag.album, albumArtist = tag.albumArtist,
+                    else current.copy(title = UserMetadata.title(applicationContext, current) ?: tag.title, artist = UserMetadata.artist(applicationContext, current) ?: tag.artist, album = UserMetadata.album(applicationContext, current) ?: tag.album, albumArtist = tag.albumArtist,
                         discNumber = tag.disc, trackNumber = tag.track, durationMs = tag.durationMs,
                         coverKey = parsed.coverKey, trackGain = tag.trackGain, albumGain = tag.albumGain,
                         trackPeak = tag.trackPeak, albumPeak = tag.albumPeak, discSort = tag.disc ?: 1,

@@ -82,7 +82,7 @@ fun CassettePlayerScreen(
             val attribution = listOf(NowPlayingText.sanitize(state.artist), NowPlayingText.sanitize(state.album))
                 .filter(String::isNotBlank).joinToString(" · ")
             val red = if (theme.dark) Color(0xFFFF6969) else Color(0xFFB4232C)
-            val artwork: @Composable (Modifier) -> Unit = { artModifier ->
+            val artwork: @Composable (Modifier, Boolean) -> Unit = { artModifier, showVinylLabel ->
                 CassetteDeckHousing(theme, artModifier.onGloballyPositioned {
                     val bounds = it.boundsInWindow()
                     artworkVisible = bounds.width > 0f && bounds.height > 0f
@@ -90,7 +90,7 @@ fun CassettePlayerScreen(
                     NowPlayingVisual(mode, theme, state.title, state.artist, position, state.durationMs,
                         state.playing, deckSeeking || preview != null, { deckSeeking = it }, actions.seek,
                         Modifier.fillMaxSize().testTag("cassette-art").graphicsLayer { scaleX = .94f; scaleY = .94f }, visible = visible && artworkVisible,
-                        durationKnown = known, seekEnabled = canSeek, albumArt = albumArt)
+                        durationKnown = known, seekEnabled = canSeek, showVinylLabel = showVinylLabel, albumArt = albumArt)
                 }
             }
             val seek: @Composable (Boolean) -> Unit = { inline ->
@@ -116,7 +116,7 @@ fun CassettePlayerScreen(
                             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 val ratio = if (mode == NowPlayingMode.VINYL) 1.15f else 1.6f
                                 val width = minOf(maxWidth, maxHeight * ratio)
-                                artwork(Modifier.width(width).height(width / ratio))
+                                artwork(Modifier.width(width).height(width / ratio), true)
                             }
                             SignalStrip(theme,state,attribution)
                             seek(true)
@@ -145,8 +145,16 @@ fun CassettePlayerScreen(
                         // a large empty band between them when tags are absent.
                         Column(Modifier.fillMaxWidth(), horizontalAlignment=Alignment.CenterHorizontally) {
                         val vinylRatio=if(LocalDensity.current.fontScale>=1.5f)1.4f else 1.15f
+                        val showVinylInfoRow = mode == NowPlayingMode.VINYL && LocalDensity.current.fontScale < 1.5f &&
+                            (attribution.isNotBlank() || state.specs.any(String::isNotBlank))
                         artwork(Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                            .aspectRatio(if (mode == NowPlayingMode.VINYL) vinylRatio else 1.5f))
+                            .aspectRatio(if (mode == NowPlayingMode.VINYL) vinylRatio else 1.5f), !showVinylInfoRow)
+                        if (showVinylInfoRow) Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(64.dp)) { albumArt(Modifier.fillMaxSize()) }
+                            Spacer(Modifier.width(12.dp))
+                            Text(state.title.ifBlank { "Chưa chọn bài" }, modifier = Modifier.weight(1f).testTag("vinyl-label"),
+                                color = theme.ink, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                         if (attribution.isNotBlank() || state.specs.any(String::isNotBlank)) Column(
                             Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("cassette-metadata"),
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
