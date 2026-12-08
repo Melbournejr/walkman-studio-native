@@ -195,15 +195,22 @@ fun NowPlayingVisual(
 }
 
 @Composable
-private fun VinylFace(theme: WalkmanTheme, title: String, progress: Float, lifted: Boolean, rotation: State<Double>, showLabel: Boolean, albumArt: @Composable (Modifier) -> Unit) {
+internal fun VinylFace(theme: WalkmanTheme, title: String, progress: Float, lifted: Boolean, rotation: State<Double>, showLabel: Boolean, albumArt: @Composable (Modifier) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Image(painterResource(R.drawable.vinyl_deck), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         // The record and cover rotate as independent layers above the fixed housing.
         Image(painterResource(R.drawable.vinyl_record), contentDescription = null,
             modifier = Modifier.offset(x = -maxWidth * .04f, y = -maxHeight * .03f)
-                .size(minOf(maxWidth, maxHeight) * .82f)
-                .graphicsLayer { rotationZ = (rotation.value % 360).toFloat() }.clip(CircleShape),
+                .size(minOf(maxWidth, maxHeight) * .82f).clip(CircleShape),
             contentScale = ContentScale.FillBounds)
+        // Reflections are baked into the stationary image above. Only the physical
+        // surface marker and centre label rotate; illumination does not follow them.
+        Canvas(Modifier.offset(x = -maxWidth * .04f, y = -maxHeight * .03f)
+            .size(minOf(maxWidth, maxHeight) * .82f)
+            .graphicsLayer { rotationZ = (rotation.value % 360).toFloat() }) {
+            drawCircle(Color(0xFFD3AD78).copy(alpha = .75f), radius = 1.dp.toPx(),
+                center = Offset(size.width * .5f, size.height * .09f))
+        }
         // Explicit square then circular outer clip keeps every cover/placeholder circular.
         Box(Modifier.offset(x = -maxWidth * .04f, y = -maxHeight * .03f).size(minOf(maxWidth, maxHeight) * .24f)
             .graphicsLayer { rotationZ = (rotation.value % 360).toFloat() }.clip(CircleShape)) { albumArt(Modifier.fillMaxSize()) }

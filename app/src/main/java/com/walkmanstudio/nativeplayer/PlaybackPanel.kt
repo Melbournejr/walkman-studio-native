@@ -127,6 +127,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
         sound = { sheetMode = "sound"; sheet = true }, shuffle = model::toggleShuffle,
         repeat = model::repeatOne, seek = model::seek, retry = model::retry, details = { details = true },
         close = close, palette = { displayMenu = true }, stop = model::stopDeck, readPosition = model::visualPosition,
+        lyrics = { if (current != null) lyrics = true },
     )
     val displayOptions: @Composable () -> Unit = {
         DropdownMenu(displayMenu, { displayMenu = false }) {
@@ -167,6 +168,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
         containerColor = if (modern) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing, topBar = {
         if (mode == NowPlayingMode.CLASSIC) MioNowHeader(close, current?.isFavorite == true, current != null, actions.favorite) {
+            IconButton(onClick = actions.lyrics, enabled = current != null) { StudioIcon(R.drawable.ic_mio_note, "Lời bài hát và thông tin") }
             Box {
                 IconButton(onClick = { displayMenu = true }) { StudioIcon(R.drawable.ic_more, "Tùy chọn Đang phát") }
                 displayOptions()

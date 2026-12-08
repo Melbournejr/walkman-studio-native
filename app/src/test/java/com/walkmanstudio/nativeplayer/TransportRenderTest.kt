@@ -64,6 +64,27 @@ class TransportRenderTest {
         ReflectionHelpers.setStaticField(ValueAnimator::class.java, "sDurationScale", priorScale)
     }
 
+    @Test fun vinylReflectionStaysFixedWhileTheDiscMarkerTurns() {
+        val angle = mutableStateOf(0.0)
+        compose.setContent {
+            val view = LocalView.current
+            SideEffect { hostView = view }
+            Box(Modifier.size(300.dp).testTag("vinyl-optics")) {
+                VinylFace(WalkmanTheme.MIO, "Song", .5f, false, angle, false) { art ->
+                    Box(art.background(androidx.compose.ui.graphics.Color.DarkGray))
+                }
+            }
+        }
+        val before = HostViewCapture.capture(compose, "vinyl-optics", hostView)
+        compose.runOnIdle { angle.value = 90.0 }
+        val after = HostViewCapture.capture(compose, "vinyl-optics", hostView)
+        for ((x, y) in listOf(138 to 58, 78 to 140, 200 to 190, 165 to 75)) {
+            assertEquals("Reflected light must stay in place at $x,$y", before.getPixel(x, y), after.getPixel(x, y))
+        }
+        assertNotEquals("Disc marker must rotate", before.getPixel(138, 40), after.getPixel(138, 40))
+        before.recycle(); after.recycle()
+    }
+
     @Test fun rendersEveryTransportAndThemeAndMeasuresControlledHostFrames() {
         var mode by mutableStateOf(NowPlayingMode.CASSETTE)
         var theme by mutableStateOf(WalkmanTheme.TPS_L2)

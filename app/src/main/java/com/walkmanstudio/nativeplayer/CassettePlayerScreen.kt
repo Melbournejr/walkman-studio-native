@@ -49,6 +49,7 @@ data class CassetteActions(
     val retry: () -> Unit = {}, val details: () -> Unit = {},
     val close: () -> Unit = {}, val palette: () -> Unit = {}, val stop: (() -> Unit)? = null,
     val readPosition: (String) -> Long? = { null },
+    val lyrics: () -> Unit = {},
 )
 
 /** Insets are supplied by the containing Scaffold. Landscape never scrolls vertically:
@@ -110,6 +111,7 @@ fun CassettePlayerScreen(
                             FavoriteButton(state.favorite, actions.favorite)
                             UtilityButton(R.drawable.ic_queue, "Hàng đợi", actions.queue)
                             UtilityButton(R.drawable.ic_audio_controls, "Cài đặt âm thanh", actions.sound)
+                            UtilityButton(R.drawable.ic_mio_note, "Lời bài hát và thông tin", actions.lyrics)
                             ShuffleButton(state, actions)
                         }
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -139,6 +141,7 @@ fun CassettePlayerScreen(
                             UtilityButton(R.drawable.ic_expand, "Thu nhỏ trình phát", actions.close)
                             Box(Modifier.weight(1f)) { QueueIndex(state) }
                             ShuffleButton(state, actions); RepeatButton(state, actions)
+                            UtilityButton(R.drawable.ic_mio_note, "Lời bài hát và thông tin", actions.lyrics)
                             FavoriteButton(state.favorite, actions.favorite)
                         }
                         // Keep artwork, metadata and seek together instead of distributing

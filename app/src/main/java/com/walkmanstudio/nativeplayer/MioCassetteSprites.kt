@@ -155,7 +155,10 @@ internal fun MioCassetteSprites(
                         IconButton(onClick = actions.close) { StudioIcon(R.drawable.ic_expand, "Trở lại") }
                         Text("Retro Studio", style = MaterialTheme.typography.titleMedium,
                             color = appColors.onBackground, maxLines = 1)
-                        IconButton(onClick = actions.palette) { StudioIcon(R.drawable.ic_more, "Tùy chọn Retro") }
+                        Row {
+                            IconButton(onClick = actions.lyrics, enabled = state.trackId != null) { StudioIcon(R.drawable.ic_mio_note, "Lời bài hát và thông tin") }
+                            IconButton(onClick = actions.palette) { StudioIcon(R.drawable.ic_more, "Tùy chọn Retro") }
+                        }
                     }
                 }
             }
@@ -177,6 +180,7 @@ private fun MioLandscapeCassette(state: CassetteScreenState, actions: CassetteAc
                 Text("Retro Studio", Modifier.weight(1f), color = appColors.onBackground, maxLines = 1,
                     style = MaterialTheme.typography.titleMedium, overflow = TextOverflow.Ellipsis)
                 MioCassetteUtilities(state, actions)
+                IconButton(onClick = actions.lyrics, enabled = state.trackId != null) { StudioIcon(R.drawable.ic_mio_note, "Lời bài hát và thông tin") }
                 IconButton(onClick = actions.palette) { StudioIcon(R.drawable.ic_more, "Tùy chọn Retro") }
             }
             }

@@ -65,6 +65,7 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
     val cassetteLandscape by model.cassetteLandscape.collectAsStateWithLifecycle()
     var removeRootId by rememberSaveable { mutableStateOf<String?>(null) }
     var detailTrack by remember { mutableStateOf<TrackEntity?>(null) }
+    var lyricsTrack by remember { mutableStateOf<TrackEntity?>(null) }
     var playlistTrack by remember { mutableStateOf<TrackEntity?>(null) }
     var newPlaylist by remember { mutableStateOf(false) }
     var playlistName by rememberSaveable { mutableStateOf("") }
@@ -210,7 +211,7 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
                             if (tracks.loadState.refresh is LoadState.Error) item { TextButton(onClick = tracks::retry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Chưa đọc được danh sách · Thử lại") } }
                             if (tracks.loadState.refresh is LoadState.NotLoading && tracks.itemCount == 0 && folders.isEmpty()) item { Text(if (f.query.isNotBlank()) "Không tìm thấy bài hát phù hợp." else "Chưa có bài hát trong danh sách này.", Modifier.padding(20.dp)) }
                             items(tracks.itemCount, key = tracks.itemKey { "track-${it.id}" }) { index -> tracks[index]?.let { track ->
-                                TrackRow(track, { playback.play(track, f) }, { detailTrack = track }, { model.favorite(track) }, { playback.add(track) }, { playlistTrack = track }, if (f.playlist != null) ({ model.removeFromPlaylist(f.playlist!!, track.id) }) else null)
+                                TrackRow(track, { playback.play(track, f) }, { detailTrack = track }, { lyricsTrack = track }, { model.favorite(track) }, { playback.add(track) }, { playlistTrack = track }, if (f.playlist != null) ({ model.removeFromPlaylist(f.playlist!!, track.id) }) else null)
                             } }
                             if (tracks.loadState.append is LoadState.Error) item { TextButton(onClick = tracks::retry, modifier = Modifier.heightIn(min = 48.dp)) { Text("Tải tiếp danh sách") } }
                         }
@@ -221,6 +222,7 @@ fun LibraryScreen(model: LibraryViewModel, playback: PlaybackViewModel, updates:
         }
     }
     roots.firstOrNull { it.id == removeRootId }?.let { root -> AlertDialog(onDismissRequest = { removeRootId = null }, title = { Text("Bỏ thư mục khỏi thư viện?") }, text = { Text("${root.displayName}\nChỉ bỏ chỉ mục. Tệp gốc vẫn ở trên máy.") }, confirmButton = { TextButton(onClick = { model.remove(root.id); removeRootId = null }) { Text("Bỏ thư mục") } }, dismissButton = { TextButton(onClick = { removeRootId = null }) { Text("Giữ lại") } }) }
+    lyricsTrack?.let { track -> LyricsDialog(track) { lyricsTrack = null } }
     detailTrack?.let { track -> AlertDialog(onDismissRequest = { detailTrack = null }, title = { Text("Chi tiết bài hát") }, text = {
         SelectionContainer { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             DetailField("Tên tệp gốc", track.name); DetailField("Tên bài", track.title ?: "Không có tag")
@@ -271,7 +273,7 @@ private fun MioLibraryEmpty(chooseTree: () -> Unit) {
 }
 
 @Composable
-private fun TrackRow(track: TrackEntity, play: () -> Unit, details: () -> Unit, favorite: () -> Unit, enqueue: () -> Unit, playlist: () -> Unit, remove: (() -> Unit)?) {
+private fun TrackRow(track: TrackEntity, play: () -> Unit, details: () -> Unit, lyrics: () -> Unit, favorite: () -> Unit, enqueue: () -> Unit, playlist: () -> Unit, remove: (() -> Unit)?) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Phát bài hát", onClick = play).heightIn(min = 72.dp).padding(start = MioSpacing.gutter, end = 4.dp, top = MioSpacing.compact, bottom = MioSpacing.compact), verticalAlignment = Alignment.CenterVertically) {
         TrackCover(track, Modifier.size(44.dp)); Spacer(Modifier.width(MioSpacing.group))
@@ -287,6 +289,7 @@ private fun TrackRow(track: TrackEntity, play: () -> Unit, details: () -> Unit, 
                 DropdownMenuItem(text = { Text("Thêm hàng đợi") }, onClick = { menu = false; enqueue() })
                 DropdownMenuItem(text = { Text("Thêm vào playlist") }, onClick = { menu = false; playlist() })
                 if (remove != null) DropdownMenuItem(text = { Text("Bỏ khỏi playlist") }, onClick = { menu = false; remove() })
+                DropdownMenuItem(text = { Text("Lời bài hát và thông tin") }, onClick = { menu = false; lyrics() })
                 DropdownMenuItem(text = { Text("Chi tiết") }, onClick = { menu = false; details() })
             }
         }
