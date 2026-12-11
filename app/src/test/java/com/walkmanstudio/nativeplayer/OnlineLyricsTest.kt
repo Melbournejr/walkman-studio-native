@@ -17,6 +17,16 @@ class OnlineLyricsTest {
         assertEquals("Bài hát", matches[0].title)
         assertEquals("Dòng một\nDòng hai", matches[0].lyrics)
         assertEquals("Một\nHai", matches[1].lyrics)
+        assertEquals("[00:01.00] Một\n[00:02.00] Hai", matches[1].syncedLyrics)
+    }
+    @Test fun synchronizedLinesFollowTimeAndSeek() {
+        val lines = LyricTiming.parse("[00:10.5] Second\n[00:01.25][00:03.125] First\n[00:99.00] Invalid\n[ar:Artist]")
+        assertEquals(listOf(1250L, 3125L, 10500L), lines.map { it.timeMs })
+        assertEquals(listOf("First", "First", "Second"), lines.map { it.text })
+        assertEquals(-1, LyricTiming.activeIndex(lines, 1000))
+        assertEquals(1, LyricTiming.activeIndex(lines, 5000))
+        assertEquals(2, LyricTiming.activeIndex(lines, 11000))
+        assertEquals(0, LyricTiming.activeIndex(lines, 1300))
     }
     @Test fun boundsResultCount() {
         val json = "[" + List(50) { "{\"trackName\":\"T\"}" }.joinToString(",") + "]"

@@ -14,9 +14,12 @@ object UserMetadata {
     fun artist(context: Context, track: TrackEntity): String? = prefs(context).getString(key(track) + ".artist", null)
     fun album(context: Context, track: TrackEntity): String? = prefs(context).getString(key(track) + ".album", null)
     fun lyrics(context: Context, track: TrackEntity): String? = prefs(context).getString(key(track) + ".lyrics", null)
-    fun saveLyrics(context: Context, track: TrackEntity, lyrics: String) {
+    fun syncedLyrics(context: Context, track: TrackEntity): String? = prefs(context).getString(key(track) + ".syncedLyrics", null)
+    fun saveLyrics(context: Context, track: TrackEntity, lyrics: String, synced: String = "") {
+        val prefix = key(track)
         val editor = prefs(context).edit()
-        if (lyrics.isBlank()) editor.remove(key(track) + ".lyrics") else editor.putString(key(track) + ".lyrics", lyrics)
+        if (lyrics.isBlank()) editor.remove(prefix + ".lyrics") else editor.putString(prefix + ".lyrics", lyrics)
+        if (synced.isBlank()) editor.remove(prefix + ".syncedLyrics") else editor.putString(prefix + ".syncedLyrics", synced)
         editor.apply()
     }
     fun save(context: Context, track: TrackEntity, title: String, artist: String, album: String) {

@@ -20,9 +20,12 @@ class UserMetadataTest {
         assertEquals("Tên đúng", UserMetadata.title(context, track.copy(id = 42, generation = 2)))
         assertEquals("Ca sĩ", UserMetadata.artist(context, track))
         assertEquals("Album", UserMetadata.album(context, track))
-        UserMetadata.saveLyrics(context, track, "Lời đã chọn")
+        UserMetadata.saveLyrics(context, track, "Lời đã chọn", "[00:01.00] Lời đã chọn")
         assertEquals("Lời đã chọn", UserMetadata.lyrics(context, track.copy(generation = 2)))
+        assertEquals("[00:01.00] Lời đã chọn", UserMetadata.syncedLyrics(context, track))
         assertNull(UserMetadata.title(context, track.copy(documentId = "another")))
         assertNull(UserMetadata.lyrics(context, track.copy(documentId = "another")))
+        UserMetadata.saveLyrics(context, track, "Không đồng bộ")
+        assertNull(UserMetadata.syncedLyrics(context, track))
     }
 }

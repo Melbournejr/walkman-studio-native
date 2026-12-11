@@ -70,8 +70,8 @@ internal fun MioNowPlaying(
                             StudioIcon(R.drawable.ic_shuffle, "Phát ngẫu nhiên", Modifier.size(20.dp))
                         }
                         IconButton(onClick = actions.previous) { StudioIcon(R.drawable.ic_previous, "Bài trước", Modifier.size(22.dp)) }
-                        OutlinedIconButton(onClick = actions.toggle, modifier = Modifier.size(64.dp),
-                            border = BorderStroke(1.5.dp, colors.primary)) {
+                        FilledIconButton(onClick = actions.toggle, modifier = Modifier.size(64.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.primary, contentColor = colors.onPrimary)) {
                             StudioIcon(if (state.requested) R.drawable.ic_pause else R.drawable.ic_play,
                                 if (state.requested) "Tạm dừng" else "Phát", Modifier.size(27.dp))
                         }

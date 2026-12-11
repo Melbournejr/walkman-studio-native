@@ -10,6 +10,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -23,7 +25,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.isActive
 
 internal enum class MioSpectrumStyle(val label: String) {
-    BARS("Spectrum Bars"), MIRROR("Mirror Spectrum"), RADIAL("Radial Spectrum")
+    BARS("Spectrum Bars"), MIRROR("Mirror Spectrum"), RADIAL("Radial Spectrum"), WAVE("Dải sóng")
 }
 
 internal data class MioSpectrumOptions(val style: MioSpectrumStyle = MioSpectrumStyle.BARS, val fps: Int = 60)
@@ -125,6 +127,24 @@ internal fun MioSpectrum(playing: Boolean, modifier: Modifier = Modifier) {
                 drawLine(accent.copy(alpha = .45f + .55f * intensity), start, end,
                     strokeWidth = stroke, cap = StrokeCap.Round)
             }
+        } else if (options.style == MioSpectrumStyle.WAVE) {
+            val middle = size.height / 2f
+            val step = size.width / (levels.size - 1).coerceAtLeast(1)
+            fun curve(sign: Float): Path = Path().apply {
+                moveTo(0f, middle)
+                for (index in levels.indices) {
+                    val x = index * step
+                    val y = middle + sign * levels[index].coerceIn(0f, 1f) * size.height * .42f
+                    val nextX = if (index == levels.lastIndex) size.width else (index + .5f) * step
+                    val nextY = if (index == levels.lastIndex) middle else
+                        middle + sign * ((levels[index] + levels[index + 1]) / 2f).coerceIn(0f, 1f) * size.height * .42f
+                    quadraticTo(x, y, nextX, nextY)
+                }
+                lineTo(size.width, middle)
+            }
+            drawLine(accent.copy(alpha = .22f), Offset(0f, middle), Offset(size.width, middle), 1.dp.toPx())
+            drawPath(curve(-1f), brush = brush, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(curve(1f), color = accent.copy(alpha = .48f), style = Stroke(1.25.dp.toPx(), cap = StrokeCap.Round))
         } else {
             val mirror = options.style == MioSpectrumStyle.MIRROR
             val step = size.width / levels.size

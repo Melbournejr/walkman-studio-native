@@ -200,7 +200,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
             }
         }
     }
-    if (lyrics && current != null) LyricsDialog(current) { lyrics = false }
+    if (lyrics && current != null) LyricsDialog(current, positionMs = state.positionMs) { lyrics = false }
     if (sheet && sheetMode == "queue") {
         BackHandler { sheet = false }
         val queue by model.queue.collectAsStateWithLifecycle()

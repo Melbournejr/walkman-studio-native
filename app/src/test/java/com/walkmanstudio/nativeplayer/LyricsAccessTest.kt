@@ -37,6 +37,21 @@ class LyricsAccessTest {
         compose.onNodeWithText("Tìm kiếm").assertExists()
     }
 
+    @Test fun synchronizedLyricsTrackPlaybackAndSeek() {
+        val position = androidx.compose.runtime.mutableLongStateOf(1500L)
+        compose.setContent {
+            MaterialTheme {
+                LyricsDialog(track.copy(documentId = "sync-test"), positionMs = position.longValue,
+                    searchTracks = { _, _ -> listOf(LyricsMatch("Song", "Artist", "Album", "First\nSecond",
+                        "[00:01.00] First\n[00:05.00] Second")) }) {}
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("First").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("First", useUnmergedTree = true).assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Câu đang hát"))
+        compose.runOnIdle { position.longValue = 6000L }
+        compose.onNodeWithText("Second", useUnmergedTree = true).assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Câu đang hát"))
+    }
+
     @Test fun studioCassetteAndVinylExposeLyricsAction() {
         var pressed = 0
         var mode = androidx.compose.runtime.mutableStateOf(NowPlayingMode.CASSETTE)
