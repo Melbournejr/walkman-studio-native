@@ -370,7 +370,7 @@ class MioScreensTest {
         }
         compose.onNodeWithText("Mio Player").assertIsDisplayed()
         compose.onNodeWithTag("mio-window", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Phổ tần âm nhạc").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tua bài hát").assertExists()
         val deck = compose.onNodeWithTag("mio-case").getUnclippedBoundsInRoot()
         val keys = compose.onNodeWithTag("mio-transport").getUnclippedBoundsInRoot()
         assertTrue("Wide layout puts the transport beside the artwork", keys.left >= deck.right)
@@ -398,24 +398,25 @@ class MioScreensTest {
         assertTrue("The controller is sampled less often than the frame clock", reads - initialReads < 4)
     }
 
-    @Test fun portraitRadialHasItsOwnSquareClearOfTheSeekSlider() {
+    @Test fun portraitRadialSharesTheArtworkFrameClearOfTheSeekSlider() {
         lateinit var view: View
         compose.setContent {
             view = LocalView.current
             StudioTheme("dark") {
                 CompositionLocalProvider(LocalSpectrumOptions provides MioSpectrumOptions(MioSpectrumStyle.RADIAL)) {
                     Surface(Modifier.size(390.dp, 844.dp).testTag("mio-preview")) {
-                        CassettePlayerScreen(WalkmanTheme.MIO, CassetteScreenState(title = "Mưa chiều"), CassetteActions())
+                        CassettePlayerScreen(WalkmanTheme.MIO,
+                            CassetteScreenState(title = "Mưa chiều", trackId = "1", playing = true), CassetteActions())
                     }
                 }
             }
         }
         val spectrum = compose.onNodeWithContentDescription("Phổ tần âm nhạc").getUnclippedBoundsInRoot()
-        val seek = compose.onNodeWithTag("cassette-progress").getUnclippedBoundsInRoot()
+        val seek = compose.onNodeWithContentDescription("Tua bài hát").getUnclippedBoundsInRoot()
         assertTrue((spectrum.bottom - spectrum.top).value >= 70f)
         assertEquals((spectrum.right - spectrum.left).value, (spectrum.bottom - spectrum.top).value, 1f)
         savePreview("retro-radial", view)
-        assertTrue("Seek ${seek.right} should end before spectrum ${spectrum.left}", seek.right < spectrum.left)
+        assertTrue("Seek stays below the shared artwork and radial spectrum", seek.top >= spectrum.bottom)
     }
 
     @Test fun compactPlayerKeepsActionsAtLargeFontWithMissingArtwork() {

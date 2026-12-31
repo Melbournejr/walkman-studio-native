@@ -85,6 +85,9 @@ class LyricsAccessTest {
         compose.onNodeWithText("Dòng thử 35").assert(active).assertIsDisplayed()
         compose.runOnIdle { position = 5000L }
         compose.onNodeWithText("Dòng thử 5").assert(active).assertIsDisplayed()
+        compose.runOnIdle { position = 0L }
+        compose.onNodeWithText("Dòng thử 1").assertIsDisplayed()
+        compose.onAllNodes(active).assertCountEquals(0)
     }
 
     @Test fun plainLyricsAllowManualScrollWithoutFollowingTheClock() {

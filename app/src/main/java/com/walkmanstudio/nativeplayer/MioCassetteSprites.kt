@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
@@ -73,6 +74,7 @@ internal fun MioCassetteSprites(
     appColors: ColorScheme = MaterialTheme.colorScheme,
     lyricContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
+    val known = state.timelineKnown && state.durationMs > 0
     MaterialTheme(colorScheme = appColors) {
         CompositionLocalProvider(LocalContentColor provides appColors.onBackground) {
             Column(Modifier.fillMaxSize().mioGraphite().testTag("mio-studio-player")) {
@@ -82,9 +84,10 @@ internal fun MioCassetteSprites(
                 }
                 MioNowPlaying(
                     PlaybackUi(id = state.trackId, title = state.title, artist = state.artist, album = state.album,
-                        positionMs = state.positionMs, durationMs = state.durationMs, playing = state.playing,
+                        positionMs = if (known) state.positionMs.coerceIn(0, state.durationMs) else 0,
+                        durationMs = if (known) state.durationMs else 0, playing = state.playing,
                         requested = state.requested, shuffled = state.shuffled, repeatOne = state.repeatOne,
-                        seekEnabled = state.seekEnabled, timelineKnown = state.timelineKnown,
+                        seekEnabled = state.seekEnabled && known, timelineKnown = known,
                         playbackState = state.playbackState, error = state.error),
                     state.specs, actions, visualizerVisible = visible, lyricContent = lyricContent,
                     extraActions = {

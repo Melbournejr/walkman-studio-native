@@ -120,12 +120,12 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
     }
     val current = track?.takeIf { it.id.toString() == playbackState.id }
     val state = current?.let { playbackState.withUserMetadata(context, it) } ?: playbackState
-    var showLyrics by androidx.compose.runtime.saveable.rememberSaveable(state.id) { mutableStateOf(false) }
+    var showLyrics by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val lyricContent: (@Composable (Modifier) -> Unit)? = if (showLyrics && current != null) {
         { modifier -> NowPlayingLyrics(current, state.positionMs, modifier, edit = { lyrics = true }) }
     } else null
     BackHandler(onBack = close)
-    BackHandler(enabled = showLyrics) { showLyrics = false }
+    BackHandler(enabled = lyricContent != null) { showLyrics = false }
     val actions = CassetteActions(
         toggle = model::toggle, previous = model::previous, next = model::next,
         favorite = { current?.let(favorite) }, queue = { sheetMode = "queue"; sheet = true },

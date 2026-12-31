@@ -97,7 +97,7 @@ internal fun InlineLyrics(plain: String, synced: String, positionMs: Long, modif
     val active = if (timed.isEmpty()) -1 else LyricTiming.activeIndex(timed, positionMs.coerceAtLeast(0))
     val list = rememberLazyListState()
     LaunchedEffect(active, timed) {
-        if (active >= 0) list.animateScrollToItem((active - 1).coerceAtLeast(0))
+        if (timed.isNotEmpty()) list.animateScrollToItem(active.coerceAtLeast(0))
     }
     LazyColumn(modifier.testTag("inline-lyrics-lines"), state = list,
         contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
