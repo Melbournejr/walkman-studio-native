@@ -103,7 +103,7 @@ class MioScreensTest {
                     } else if (extra == "retro") {
                         CassettePlayerScreen(WalkmanTheme.TPS_L2, CassetteScreenState(
                             referenceTrack.title, referenceTrack.artist, referenceTrack.album, referenceTrack.positionMs, referenceTrack.durationMs,
-                            playing = true, requested = true, queueIndex = 1, queueCount = 4, specs = specs),
+                            playing = true, requested = true, queueIndex = 1, queueCount = 4, specs = specs, trackId = "1"),
                             CassetteActions(stop = { stopped = true }, toggle = { toggled = true },
                                 seek = { seekPosition = it }), visible = false)
                     } else Column(Modifier.then(if (pane == MioDestination.PLAYER || pane == MioDestination.LIBRARY)
@@ -162,7 +162,7 @@ class MioScreensTest {
             }
         }
         compose.runOnIdle { mode = "dark"; extra = "retro" }
-        compose.onNodeWithText("Retro Studio").assertIsDisplayed()
+        compose.onNodeWithText("Mio Player").assertIsDisplayed()
         compose.onNodeWithContentDescription("Dừng phát").assertIsDisplayed()
         savePreview("retro-cassette", view)
         compose.onNodeWithContentDescription("Dừng phát").performClick()
@@ -281,15 +281,15 @@ class MioScreensTest {
             MaterialTheme(colorScheme = WalkmanTheme.MIO.colors) {
                 Surface(Modifier.size(390.dp, 844.dp).testTag("mio-preview")) {
                     MioCassetteSprites(CassetteScreenState(title = "Bên kia mùa mưa", artist = "Nghệ sĩ"),
-                        CassetteActions(), packs, Modifier, {}, appColors = scheme)
+                        CassetteActions(), packs, Modifier, appColors = scheme)
                 }
             }
         }
-        compose.onNodeWithText("Retro Studio").assertIsDisplayed()
+        compose.onNodeWithText("Mio Player").assertIsDisplayed()
         compose.onAllNodesWithText("Bên kia mùa mưa").assertCountEquals(2)
         savePreview("retro-unified-dark", view)
         compose.runOnIdle { light = true }
-        compose.onNodeWithText("Retro Studio").assertIsDisplayed()
+        compose.onNodeWithText("Mio Player").assertIsDisplayed()
         compose.onAllNodesWithText("Bên kia mùa mưa").assertCountEquals(2)
         savePreview("retro-unified-light", view)
         assertTrue(contrast(StudioDark.onBackground, StudioDark.background) >= 4.5)
@@ -305,18 +305,25 @@ class MioScreensTest {
             StudioTheme("dark") {
                 Surface(Modifier.size(390.dp, 844.dp).testTag("mio-preview")) {
                     MioCassetteSprites(CassetteScreenState(title = "Bên kia mùa mưa"), CassetteActions(),
-                        packs, Modifier, {})
+                        packs, Modifier)
                 }
             }
         }
         fun patch(image: Bitmap, x: Int, y: Int): List<Int> =
             (0 until 22).flatMap { dy -> (0 until 22).map { dx -> image.getPixel(x + dx, y + dy) } }
         val frameBefore = HostViewCapture.capture(compose, "mio-preview", view)
+        val tape = compose.onNodeWithTag("cassette-art").fetchSemanticsNode().boundsInRoot
+        val unit = tape.width / 941f
+        val leftX = (tape.left + 275f * unit - 11f).toInt()
+        val rightX = (tape.left + 670f * unit - 11f).toInt()
+        val reelY = (tape.top + 290f * unit - 11f).toInt()
+        val labelX = (tape.left + 300f * unit).toInt()
+        val labelY = (tape.top + 90f * unit).toInt()
         compose.runOnIdle { packs.value = packs.value.copy(leftAngle = 42f, rightAngle = 105f) }
         val frameAfter = HostViewCapture.capture(compose, "mio-preview", view)
-        assertNotEquals(patch(frameBefore, 95, 295), patch(frameAfter, 95, 295))
-        assertNotEquals(patch(frameBefore, 260, 295), patch(frameAfter, 260, 295))
-        assertEquals(patch(frameBefore, 102, 158), patch(frameAfter, 102, 158))
+        assertNotEquals(patch(frameBefore, leftX, reelY), patch(frameAfter, leftX, reelY))
+        assertNotEquals(patch(frameBefore, rightX, reelY), patch(frameAfter, rightX, reelY))
+        assertEquals(patch(frameBefore, labelX, labelY), patch(frameAfter, labelX, labelY))
         frameBefore.recycle()
         frameAfter.recycle()
     }
@@ -332,7 +339,7 @@ class MioScreensTest {
                     CassettePlayerScreen(
                         WalkmanTheme.TPS_L2,
                         CassetteScreenState("Bên kia mùa mưa", durationMs = 296000, positionMs = 84000,
-                            requested = true, timelineKnown = true, seekEnabled = true),
+                            requested = true, timelineKnown = true, seekEnabled = true, trackId = "1"),
                         CassetteActions(stop = {}), visible = false,
                         mode = PlayerDisplaySettings.read(context),
                     )
@@ -341,11 +348,11 @@ class MioScreensTest {
         }
 
         val deck = compose.onNodeWithTag("mio-case", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val keys = compose.onNodeWithTag("mio-key-row", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("Cassette width stays at the approved portrait size", deck.width <= 380f)
-        assertTrue("The hardware begins below the header without a tall-screen void", deck.top <= 110f)
-        assertTrue("The transport remains inside the cassette case", keys.top > deck.top && keys.bottom < deck.bottom)
-        compose.onNodeWithText("Retro Studio").assertIsDisplayed()
+        val keys = compose.onNodeWithTag("mio-transport", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Cassette uses the same cover width as the modern player", deck.width <= 328f)
+        assertTrue("The artwork begins below the shared header", deck.top <= 140f)
+        assertTrue("Shared transport follows the cassette artwork", keys.top >= deck.bottom)
+        compose.onNodeWithText("Mio Player").assertIsDisplayed()
         compose.onNodeWithContentDescription("Dừng phát").assertIsDisplayed()
     }
 
@@ -357,17 +364,17 @@ class MioScreensTest {
             view = LocalView.current
             Surface(Modifier.fillMaxSize().testTag("mio-preview")) {
                 CassettePlayerScreen(WalkmanTheme.TPS_L2,
-                    CassetteScreenState(title = "Mưa chiều", artist = "Mio", durationMs = 240000),
+                    CassetteScreenState(title = "Mưa chiều", artist = "Mio", durationMs = 240000, trackId = "1", playing = true),
                     CassetteActions(stop = { stopInvoked = true }), visible = false)
             }
         }
-        compose.onNodeWithText("Retro Studio").assertIsDisplayed()
+        compose.onNodeWithText("Mio Player").assertIsDisplayed()
         compose.onNodeWithTag("mio-window", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Phổ tần âm nhạc").assertIsDisplayed()
-        val deck = compose.onNodeWithTag("mio-landscape-deck").getUnclippedBoundsInRoot()
-        val keys = compose.onNodeWithTag("mio-key-row").getUnclippedBoundsInRoot()
-        assertTrue("Transport spans the wide layout", (keys.right - keys.left).value > (deck.right - deck.left).value * .90f)
-        compose.onNodeWithContentDescription("Dừng phát").assertIsDisplayed().performClick()
+        val deck = compose.onNodeWithTag("mio-case").getUnclippedBoundsInRoot()
+        val keys = compose.onNodeWithTag("mio-transport").getUnclippedBoundsInRoot()
+        assertTrue("Wide layout puts the transport beside the artwork", keys.left >= deck.right)
+        compose.onNodeWithContentDescription("Dừng phát").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(stopInvoked)
         savePreview("retro-landscape", view)
     }
@@ -446,7 +453,7 @@ class MioScreensTest {
     private val geometryTags = mapOf(
         "now-playing-dark" to listOf("mio-cover", "mio-track-metadata", "mio-transport", "mio-format"),
         "library-dark" to listOf("mio-album-cover", "mio-mini-player", "mio-navigation"),
-        "retro-cassette" to listOf("mio-case", "mio-window", "mio-key-row"),
+        "retro-cassette" to listOf("mio-case", "mio-window", "mio-transport"),
     )
 
     private fun savePreview(name: String, view: View) {

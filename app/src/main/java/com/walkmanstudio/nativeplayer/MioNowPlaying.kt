@@ -38,6 +38,8 @@ internal fun MioNowPlaying(
     actions: CassetteActions,
     highResolutionSource: Boolean = false,
     visualizerVisible: Boolean = true,
+    lyricContent: (@Composable (Modifier) -> Unit)? = null,
+    extraActions: @Composable RowScope.() -> Unit = {},
     artwork: @Composable (Modifier) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -91,7 +93,7 @@ internal fun MioNowPlaying(
                 }
                 Row(Modifier.fillMaxWidth().testTag("mio-format"), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     if (specs.isNotEmpty()) {
-                        Surface(color = colors.surfaceContainerLow, shape = RoundedCornerShape(20.dp),
+                        Surface(Modifier.weight(1f, fill = false), color = colors.surfaceContainerLow, shape = RoundedCornerShape(20.dp),
                             border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .5f))) {
                             Text(specs.take(3).joinToString("  |  "), Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal))
@@ -103,15 +105,17 @@ internal fun MioNowPlaying(
                             StudioIcon(R.drawable.ic_audio_controls, "Audio Lab", Modifier.size(22.dp))
                         }
                     }
+                    extraActions()
                 }
             }
         }
         val cover: @Composable () -> Unit = {
             val frame = RoundedCornerShape(16.dp)
             Box(Modifier.size(coverWidth).testTag("mio-cover").clip(frame).border(1.dp, colors.primary.copy(alpha = .45f), frame)) {
-                artwork(Modifier.matchParentSize())
-                if (showSpectrum && radial) MioSpectrum(true, Modifier.matchParentSize())
-                if (highResolutionSource) Surface(
+                if (lyricContent != null) lyricContent(Modifier.matchParentSize())
+                else artwork(Modifier.matchParentSize())
+                if (lyricContent == null && showSpectrum && radial) MioSpectrum(true, Modifier.matchParentSize())
+                if (lyricContent == null && highResolutionSource) Surface(
                     Modifier.align(Alignment.TopStart).padding(14.dp), color = colors.background,
                     shape = RoundedCornerShape(4.dp), border = BorderStroke(1.dp, colors.primary.copy(alpha = .8f)),
                 ) {

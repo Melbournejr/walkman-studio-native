@@ -50,6 +50,7 @@ data class CassetteActions(
     val close: () -> Unit = {}, val palette: () -> Unit = {}, val stop: (() -> Unit)? = null,
     val readPosition: (String) -> Long? = { null },
     val lyrics: () -> Unit = {},
+    val lyricsVisible: Boolean = false,
 )
 
 /** Insets are supplied by the containing Scaffold. Landscape never scrolls vertically:
@@ -62,12 +63,13 @@ fun CassettePlayerScreen(
     theme: WalkmanTheme, state: CassetteScreenState, actions: CassetteActions,
     modifier: Modifier = Modifier, visible: Boolean = true,
     mode: NowPlayingMode = NowPlayingMode.CASSETTE,
+    lyricContent: (@Composable (Modifier) -> Unit)? = null,
     albumArt: @Composable (Modifier) -> Unit = {},
 ) {
     if (mode.isCassette) {
         val studio = mode == NowPlayingMode.CASSETTE
         val deckTheme = if (studio) WalkmanTheme.MIO else theme
-        CassetteDeckScreen(deckTheme, state, actions, modifier, visible, studio)
+        CassetteDeckScreen(deckTheme, state, actions, modifier, visible, studio, lyricContent)
         return
     }
     CompositionLocalProvider(LocalContentColor provides theme.ink) {
@@ -84,6 +86,7 @@ fun CassettePlayerScreen(
                 .filter(String::isNotBlank).joinToString(" · ")
             val red = if (theme.dark) Color(0xFFFF6969) else Color(0xFFB4232C)
             val artwork: @Composable (Modifier, Boolean) -> Unit = { artModifier, showVinylLabel ->
+                if (lyricContent != null) lyricContent(artModifier) else
                 CassetteDeckHousing(theme, artModifier.onGloballyPositioned {
                     val bounds = it.boundsInWindow()
                     artworkVisible = bounds.width > 0f && bounds.height > 0f
@@ -111,7 +114,7 @@ fun CassettePlayerScreen(
                             FavoriteButton(state.favorite, actions.favorite)
                             UtilityButton(R.drawable.ic_queue, "Hàng đợi", actions.queue)
                             UtilityButton(R.drawable.ic_audio_controls, "Cài đặt âm thanh", actions.sound)
-                            UtilityButton(R.drawable.ic_mio_note, "Lời bài hát và thông tin", actions.lyrics)
+                            LyricsToggleButton(state.trackId != null, actions.lyricsVisible, actions.lyrics)
                             ShuffleButton(state, actions)
                         }
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -141,7 +144,7 @@ fun CassettePlayerScreen(
                             UtilityButton(R.drawable.ic_expand, "Thu nhỏ trình phát", actions.close)
                             Box(Modifier.weight(1f)) { QueueIndex(state) }
                             ShuffleButton(state, actions); RepeatButton(state, actions)
-                            UtilityButton(R.drawable.ic_mio_note, "Lời bài hát và thông tin", actions.lyrics)
+                            LyricsToggleButton(state.trackId != null, actions.lyricsVisible, actions.lyrics)
                             FavoriteButton(state.favorite, actions.favorite)
                         }
                         // Keep artwork, metadata and seek together instead of distributing

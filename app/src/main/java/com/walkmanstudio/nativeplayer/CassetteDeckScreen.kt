@@ -60,10 +60,11 @@ internal fun CassetteDeckScreen(
     modifier: Modifier = Modifier,
     visible: Boolean,
     studio: Boolean,
+    lyricContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val appColors = MaterialTheme.colorScheme
-    CompositionLocalProvider(LocalContentColor provides theme.ink) {
-        MaterialTheme(colorScheme = theme.colors) {
+    CompositionLocalProvider(LocalContentColor provides if (studio) appColors.onBackground else theme.ink) {
+        MaterialTheme(colorScheme = if (studio) appColors else theme.colors) {
             var preview by remember(state.title, state.durationMs, state.timelineKnown, state.seekEnabled) {
                 mutableStateOf<Float?>(null)
             }
@@ -115,6 +116,7 @@ internal fun CassetteDeckScreen(
             val queueHeaderHeight = with(density) { 14.sp.toDp() }
             val deck: @Composable (Modifier, Boolean) -> Unit = { deckModifier, queueInside ->
                 // Tags refer to the real case/tape, not to unused space in a parent slot.
+                if (lyricContent != null) lyricContent(deckModifier) else
                 Box(deckModifier.testTag("cassette-art").then(deckSeek)) {
                     CassetteDeckHousing(theme, Modifier.fillMaxSize().testTag("cassette-deck")) {
                         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 12.dp)) {
@@ -143,16 +145,17 @@ internal fun CassetteDeckScreen(
                         preview = null
                     })
             }
-            BoxWithConstraints(modifier.fillMaxSize().background(theme.body).testTag("cassette-player")) {
+            BoxWithConstraints(modifier.fillMaxSize().background(if (studio) appColors.background else theme.body).testTag("cassette-player")) {
                 val viewportHeight = maxHeight
                 if (studio) {
                     val packs = rememberStudioTape(state.trackId, position, if (known) state.durationMs else 0L,
                         state.playing && animations && dragging == null && preview == null,
                         state.tapeDiscontinuity, actions.readPosition)
-                    MioCassetteSprites(state, actions, packs, deckSeek, seek, visible, appColors)
+                    MioCassetteSprites(state, actions, packs, deckSeek, visible, appColors, lyricContent)
                 } else if (maxWidth > maxHeight) {
                     // Landscape is a full-width instrument panel. Its tape artwork is
                     // redrawn for this viewport; the portrait cassette is never stretched.
+                    if (lyricContent != null) lyricContent(Modifier.fillMaxSize()) else
                     Box(Modifier.fillMaxSize().testTag("cassette-art").then(deckSeek)) {
                         CassetteDeckHousing(theme, Modifier.fillMaxSize().testTag("cassette-deck")) {
                             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)

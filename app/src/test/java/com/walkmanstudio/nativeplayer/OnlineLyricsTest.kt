@@ -32,4 +32,12 @@ class OnlineLyricsTest {
         val json = "[" + List(50) { "{\"trackName\":\"T\"}" }.joinToString(",") + "]"
         assertEquals(30, OnlineLyrics.parse(json).size)
     }
+    @Test fun automaticSelectionRejectsAmbiguityAndPrefersTheAlbum() {
+        val first = LyricsMatch("Song", "Artist", "One", "Fixture")
+        val second = first.copy(album = "Two")
+        assertEquals(null, selectLyricsMatch(listOf(first, second), "Song", "Artist", ""))
+        assertEquals(second, selectLyricsMatch(listOf(first, second), "Song", "Artist", "Two"))
+        assertEquals(null, selectLyricsMatch(listOf(first), "Song", "", "One"))
+        assertEquals(null, selectLyricsMatch(listOf(first), "Other", "Artist", "One"))
+    }
 }

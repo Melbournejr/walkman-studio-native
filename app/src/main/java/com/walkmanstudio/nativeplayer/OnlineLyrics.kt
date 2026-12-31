@@ -38,6 +38,17 @@ import java.net.URL
 internal data class LyricsMatch(val title: String, val artist: String, val album: String, val lyrics: String, val syncedLyrics: String = "")
 internal data class TimedLyric(val timeMs: Long, val text: String)
 
+/** Never silently attach an ambiguous recording to the current track. */
+internal fun selectLyricsMatch(results: List<LyricsMatch>, title: String, artist: String, album: String): LyricsMatch? {
+    val candidates = results.filter { match ->
+        match.title.trim().equals(title.trim(), ignoreCase = true) &&
+            artist.isNotBlank() && match.artist.trim().equals(artist.trim(), ignoreCase = true) &&
+            (match.lyrics.isNotBlank() || LyricTiming.parse(match.syncedLyrics).isNotEmpty())
+    }
+    val albums = candidates.filter { album.isNotBlank() && it.album.trim().equals(album.trim(), ignoreCase = true) }
+    return (if (albums.isNotEmpty()) albums else candidates).singleOrNull()
+}
+
 /** LRCLIB LRC timestamps can have one to three decimal places and several tags per line. */
 internal object LyricTiming {
     private val timeTag = Regex("\\[(\\d{1,4}):(\\d{2})(?:[.:](\\d{1,3}))?]")
@@ -122,12 +133,7 @@ internal fun LyricsDialog(track: TrackEntity, positionMs: Long? = null,
             busy = true; message = "Đang tìm trên LRCLIB…"
             try {
                 results = searchTracks(title, artist)
-                val exactCandidates = results.filter { match ->
-                    match.title.trim().equals(title.trim(), ignoreCase = true) &&
-                        artist.isNotBlank() && match.artist.trim().equals(artist.trim(), ignoreCase = true) && match.lyrics.isNotBlank()
-                }
-                val albumMatches = exactCandidates.filter { album.isNotBlank() && it.album.trim().equals(album.trim(), ignoreCase = true) }
-                val exact = (if (albumMatches.isNotEmpty()) albumMatches else exactCandidates).singleOrNull()
+                val exact = selectLyricsMatch(results, title, artist, album)
                 if (exact != null) {
                     selected = exact
                     UserMetadata.saveLyrics(context, track, exact.lyrics, exact.syncedLyrics)
@@ -138,7 +144,7 @@ internal fun LyricsDialog(track: TrackEntity, positionMs: Long? = null,
             finally { busy = false }
         }
     }
-    LaunchedEffect(track.id) { search() }
+    LaunchedEffect(track.id) { if (selected == null) search() }
     BackHandler(onBack = dismiss)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .55f)),
         contentAlignment = Alignment.Center) {

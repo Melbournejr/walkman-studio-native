@@ -7,6 +7,12 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.walkmanstudio.nativeplayer.library.TrackEntity
 import org.junit.Assert.assertEquals
+import com.walkmanstudio.nativeplayer.library.UserMetadata
+import org.robolectric.RuntimeEnvironment
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,9 +67,94 @@ class LyricsAccessTest {
                     CassetteActions(lyrics = { pressed++ }), mode = mode.value)
             }
         }
-        compose.onNodeWithContentDescription("Lời bài hát và thông tin").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Hiện lời bài hát").assertIsDisplayed().performClick()
         compose.runOnIdle { mode.value = NowPlayingMode.VINYL }
-        compose.onNodeWithContentDescription("Lời bài hát và thông tin").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Hiện lời bài hát").assertIsDisplayed().performClick()
         assertEquals(2, pressed)
+    }
+
+    @Test fun inlineTimedLyricsScrollAfterPlaybackAndSeekInBothDirections() {
+        var position by mutableLongStateOf(1500L)
+        val lrc = (1..45).joinToString("\n") { "[00:${it.toString().padStart(2, '0')}.00] Dòng thử $it" }
+        compose.setContent { MaterialTheme {
+            InlineLyrics("", lrc, position, Modifier.size(300.dp, 180.dp))
+        } }
+        val active = SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Câu đang hát")
+        compose.onNodeWithText("Dòng thử 1").assert(active).assertIsDisplayed()
+        compose.runOnIdle { position = 35000L }
+        compose.onNodeWithText("Dòng thử 35").assert(active).assertIsDisplayed()
+        compose.runOnIdle { position = 5000L }
+        compose.onNodeWithText("Dòng thử 5").assert(active).assertIsDisplayed()
+    }
+
+    @Test fun plainLyricsAllowManualScrollWithoutFollowingTheClock() {
+        var position by mutableLongStateOf(0L)
+        val plain = (1..50).joinToString("\n") { "Dòng thường $it" }
+        compose.setContent { MaterialTheme {
+            InlineLyrics(plain, "", position, Modifier.size(300.dp, 180.dp))
+        } }
+        compose.onNodeWithTag("inline-lyrics-lines").performScrollToNode(hasText("Dòng thường 50"))
+        compose.onNodeWithText("Dòng thường 50").assertIsDisplayed()
+        compose.runOnIdle { position = 60000L }
+        compose.onNodeWithText("Dòng thường 50").assertIsDisplayed()
+    }
+
+    @Test fun inlineLyricsReuseCacheObserveEditorAndClearWhenTrackChanges() {
+        val context = RuntimeEnvironment.getApplication()
+        val cachedTrack = track.copy(documentId = "inline-cache")
+        UserMetadata.saveLyrics(context, cachedTrack, "Lời trong bộ nhớ")
+        var current by mutableStateOf(cachedTrack)
+        var searches = 0
+        compose.setContent { MaterialTheme {
+            NowPlayingLyrics(current, 0, Modifier.size(300.dp, 320.dp),
+                searchTracks = { _, _ -> searches++; emptyList() }, edit = {})
+        } }
+        compose.onNodeWithText("Lời trong bộ nhớ").assertIsDisplayed()
+        assertEquals(0, searches)
+        compose.runOnIdle { UserMetadata.saveLyrics(context, cachedTrack, "Lời vừa chọn") }
+        compose.onNodeWithText("Lời vừa chọn").assertIsDisplayed()
+        compose.runOnIdle { current = track.copy(id = 92, documentId = "inline-empty") }
+        compose.onNodeWithText("Lời vừa chọn").assertDoesNotExist()
+        compose.onNodeWithText("Chưa có lời bài hát.").assertIsDisplayed()
+        assertEquals(1, searches)
+    }
+
+    @Test fun inlineLookupReusesExistingMatchingAndStoresSynchronizedLyrics() {
+        val context = RuntimeEnvironment.getApplication()
+        val uncached = track.copy(documentId = "inline-lookup")
+        val synced = "[00:01.00] Dòng đồng bộ thử"
+        compose.setContent { MaterialTheme {
+            NowPlayingLyrics(uncached, 1500, Modifier.size(300.dp, 320.dp),
+                searchTracks = { _, _ -> listOf(LyricsMatch("Song", "Artist", "Album", "Dòng đồng bộ thử", synced)) }, edit = {})
+        } }
+        compose.onNodeWithText("Dòng đồng bộ thử").assertIsDisplayed()
+        assertEquals(synced, UserMetadata.syncedLyrics(context, uncached))
+    }
+
+    @Test fun lyricToggleReplacesArtworkWithoutMovingTransportAcrossDisplays() {
+        var mode by mutableStateOf(NowPlayingMode.CLASSIC)
+        var show by mutableStateOf(false)
+        compose.setContent { StudioTheme("dark") {
+            val action = CassetteActions(lyrics = { show = !show }, lyricsVisible = show)
+            val content: (@Composable (Modifier) -> Unit)? = if (show) {
+                { modifier -> InlineLyrics("Lời hiện trong trình phát", "", 0, modifier) }
+            } else null
+            Column(Modifier.size(390.dp, 800.dp)) {
+                if (mode == NowPlayingMode.CLASSIC) {
+                    LyricsToggleButton(true, show, action.lyrics)
+                    MioNowPlaying(PlaybackUi(id = "91", title = "Song"), emptyList(), action, lyricContent = content) {}
+                } else CassettePlayerScreen(WalkmanTheme.MIO, CassetteScreenState(title = "Song", trackId = "91"),
+                    action, mode = mode, lyricContent = content)
+            }
+        } }
+        for (display in listOf(NowPlayingMode.CLASSIC, NowPlayingMode.CASSETTE, NowPlayingMode.VINYL)) {
+            compose.runOnIdle { mode = display; show = false }
+            val before = compose.onNodeWithContentDescription("Phát").fetchSemanticsNode().boundsInRoot
+            compose.onNodeWithContentDescription("Hiện lời bài hát").performClick()
+            compose.onNodeWithText("Lời hiện trong trình phát").assertIsDisplayed()
+            assertEquals(before, compose.onNodeWithContentDescription("Phát").fetchSemanticsNode().boundsInRoot)
+            compose.onNodeWithContentDescription("Ẩn lời bài hát").performClick()
+            compose.onNodeWithText("Lời hiện trong trình phát").assertDoesNotExist()
+        }
     }
 }

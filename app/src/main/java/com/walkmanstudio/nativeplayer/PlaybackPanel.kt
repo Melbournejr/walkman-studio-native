@@ -120,14 +120,19 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
     }
     val current = track?.takeIf { it.id.toString() == playbackState.id }
     val state = current?.let { playbackState.withUserMetadata(context, it) } ?: playbackState
+    var showLyrics by androidx.compose.runtime.saveable.rememberSaveable(state.id) { mutableStateOf(false) }
+    val lyricContent: (@Composable (Modifier) -> Unit)? = if (showLyrics && current != null) {
+        { modifier -> NowPlayingLyrics(current, state.positionMs, modifier, edit = { lyrics = true }) }
+    } else null
     BackHandler(onBack = close)
+    BackHandler(enabled = showLyrics) { showLyrics = false }
     val actions = CassetteActions(
         toggle = model::toggle, previous = model::previous, next = model::next,
         favorite = { current?.let(favorite) }, queue = { sheetMode = "queue"; sheet = true },
         sound = { sheetMode = "sound"; sheet = true }, shuffle = model::toggleShuffle,
         repeat = model::repeatOne, seek = model::seek, retry = model::retry, details = { details = true },
         close = close, palette = { displayMenu = true }, stop = model::stopDeck, readPosition = model::visualPosition,
-        lyrics = { if (current != null) lyrics = true },
+        lyrics = { if (current != null) showLyrics = !showLyrics }, lyricsVisible = showLyrics,
     )
     val displayOptions: @Composable () -> Unit = {
         DropdownMenu(displayMenu, { displayMenu = false }) {
@@ -168,7 +173,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
         containerColor = if (modern) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing, topBar = {
         if (mode == NowPlayingMode.CLASSIC) MioNowHeader(close, current?.isFavorite == true, current != null, actions.favorite) {
-            IconButton(onClick = actions.lyrics, enabled = current != null) { StudioIcon(R.drawable.ic_mio_note, "Lời bài hát và thông tin") }
+            LyricsToggleButton(current != null, showLyrics, actions.lyrics)
             Box {
                 IconButton(onClick = { displayMenu = true }) { StudioIcon(R.drawable.ic_more, "Tùy chọn Đang phát") }
                 displayOptions()
@@ -180,7 +185,8 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
             CompositionLocalProvider(LocalSpectrumOptions provides spectrum) {
                 if (mode == NowPlayingMode.CLASSIC) {
                     MioNowPlaying(state, specs, actions,
-                        highResolutionSource = CassetteSignal.isHighResolutionSource(signal), visualizerVisible = visible) {
+                        highResolutionSource = CassetteSignal.isHighResolutionSource(signal), visualizerVisible = visible,
+                        lyricContent = lyricContent) {
                         modifier -> TrackCover(track, artwork.then(modifier), large = true)
                     }
                 } else {
@@ -192,7 +198,7 @@ private fun NowPlayingContent(model: PlaybackViewModel, artwork: Modifier,theme:
                         favorite = current?.isFavorite == true, specs = specs, error = state.error,
                         seekEnabled = state.seekEnabled, timelineKnown = state.timelineKnown, trackId = state.id,
                         tapeDiscontinuity = state.tapeDiscontinuity,
-                    ), actions, visible = visible, mode = mode) { modifier ->
+                    ), actions, visible = visible, mode = mode, lyricContent = lyricContent) { modifier ->
                         TrackCover(track, modifier, large = true)
                     }
                     Box(Modifier.align(Alignment.TopEnd)) { displayOptions() }
